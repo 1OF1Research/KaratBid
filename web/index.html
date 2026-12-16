@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KaratBid — quotes ranked by quoted net, seller chooses</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.5rem;text-align:right}
+th:first-child,td:first-child{text-align:left}.win{font-weight:700;background:#f3e5b8}
+label{display:block;margin:.6rem 0}input,select{padding:.4rem;width:12rem}
+small{color:#555}
+</style></head><body>
+<h1>KaratBid</h1>
+<p>Refiners quote a headline percentage, then take deductions. KaratBid ranks
+offers by the <strong>quoted net after the three entered deductions</strong>, priced off one
+shared reference: the USD price of one XAUM token from a SEP-40 oracle on
+Stellar. A per-token reference, never spot melt.</p>
+<p><small>This page mirrors the contract's exact integer arithmetic (BigInt,
+floor rounding) for inspection. Figures below are synthetic until you enter a
+live oracle read; the contract, not this page, is the authority.</small></p>
+
+<label>Reference, USD per XAUM token <input id="price" value="3600.00"></label>
+<label>Karat <select id="karat"><option>8</option><option>9</option><option>10</option><option>14</option>
+<option selected>18</option><option>22</option><option>24</option></select></label>
+<label>Gross grams <input id="grams" value="100"></label>
+<p id="ref"></p>
+<table><thead><tr><th>Offer (synthetic)</th><th>Headline</th><th>Deductions</th>
+<th>Quoted net</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="verdict"></p>
+
+<script>
+// PURE START (tested by calculator.test.js)
+// Identical bounds and integer arithmetic to contracts/karatbid/src/lib.rs.
+function referenceValue(priceRaw, karat, grossMg){
+  return (priceRaw * grossMg * BigInt(karat) * 10000n) / (24n * 311034768n * 10n);
+}
+function parseDecimal(text, digits){
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(String(text).trim());
+  if (!m || (m[2] || "").length > digits) return null;
+  return BigInt(m[1]) * 10n ** BigInt(digits) +
+    BigInt((m[2] || "").padEnd(digits, "0") || "0");
+}
+const OFFERS = [
+  {name:"Refiner A", bps:9500n, deductions:5000000000n},
+  {name:"Refiner B", bps:9200n, deductions:500000000n},
+];
+function evaluate(priceText, karat, gramsText){
+  const priceRaw = parseDecimal(priceText, 8);
+  const grossMg = parseDecimal(gramsText, 3);
+  if (priceRaw === null || priceRaw <= 0n || priceRaw > 10000000000000n)
+    return {error:"Reference must be above $0 and at most $100,000 per token, with at most 8 decimals."};
+  if (![8,9,10,14,18,22,24].includes(karat))
+    return {error:"Karat is not one the contract supports."};
+  if (grossMg === null || grossMg <= 0n || grossMg > 10000000n)
+    return {error:"Gross weight must be above 0 and at most 10,000 grams, in whole milligrams."};
+  const ref = referenceValue(priceRaw, karat, grossMg);
+  if (ref === 0n)
+    return {error:"That reference and weight floor to zero settlement units; the contract refuses a zero-priced batch."};
+  const nets = OFFERS.map(o => ref * o.bps / 10000n - o.deductions);
+  // The contract refuses a non-positive net, so only a positive net can win;
+  // ties stay with the earlier offer.
+  let best = -1;
+  nets.forEach((n,i) => { if (n > 0n && (best < 0 || n > nets[best])) best = i; });
+  return {ref, nets, best};
+}
+function usd(u){
+  const sign = u < 0n ? "-" : ""; const a = u < 0n ? -u : u;
+  const whole = (a / 10000000n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  let frac = (a % 10000000n).toString().padStart(7, "0").replace(/0+$/, "");
+  if (frac.length < 2) frac = frac.padEnd(2, "0");
+  return sign + "$" + whole + "." + frac;
+}
+function verdictText(r){
+  if (r.best < 0)
+    return "Neither synthetic offer has a positive quoted net at this size, so neither could be placed.";
+  const live = r.nets.filter(n => n > 0n);
+  if (live.length > 1 && live.every(n => n === live[0]))
+    return "Equal quoted net. " + OFFERS[r.best].name +
+      " ranks first because it was entered first. The seller chooses.";
+  return OFFERS[r.best].name + " ranks first by quoted net. The seller chooses.";
+}
+// PURE END
+function render(){
+  const r = evaluate(price.value, Number(karat.value), grams.value);
+  if (r.error){
+    document.getElementById("ref").textContent = r.error;
+    rows.innerHTML = ""; verdict.textContent = ""; return;
+  }
+  document.getElementById("ref").textContent =
+    "Named-reference value of this batch: " + usd(r.ref);
+  rows.innerHTML = OFFERS.map((o,i)=>
+    `<tr class="${i===r.best?"win":""}"><td>${o.name}</td><td>${Number(o.bps)/100}%</td>`+
+    `<td>${usd(o.deductions)}</td><td>${r.nets[i] > 0n ? usd(r.nets[i]) : "refused by the contract"}</td></tr>`).join("");
+  verdict.textContent = verdictText(r) +
+    " Fees, assay, shipping and token restrictions can change realized proceeds.";
+}
+for (const el of [price, karat, grams]) el.addEventListener("input", render);
+render();
+</script></body></html>

@@ -1,0 +1,5 @@
+# The toolchain the tests, WASM and proofs were measured with (2026-12-16).
+# Stellar CLI 30.0.1 is the other pin; it is not a rustup component.
+[toolchain]
+channel = "1.100.0"
+targets = ["wasm32v1-none"]

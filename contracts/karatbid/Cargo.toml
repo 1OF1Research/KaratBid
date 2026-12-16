@@ -1,0 +1,18 @@
+[package]
+name = "karatbid"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Transparent scrap-gold offers and direct settlement on Stellar"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+controlled-mock-oracle = { path = "../controlled-mock-oracle" }
+payout-account = { path = "../payout-account" }
+karatbid-upgrade-signer = { path = "../../tools/upgrade-signer" }

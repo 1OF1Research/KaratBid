@@ -1,0 +1,197 @@
+# Testnet journey — run and read back, 2026-12-16
+
+Stellar testnet only (protocol 30, passphrase "Test SDF Network ;
+September 2015"), 2026-12-16T20:59:54-21:06:57Z, $0, fresh controlled
+accounts funded by Friendbot, a labelled mock oracle and a labelled
+`TESTDOLLAR`. Every contract invoke was simulated before sending;
+deploys used `--optimize=false`, so on-chain WASM hashes equal the
+hashes below. No mainnet write, no users, no volume.
+
+## Contracts and accounts
+
+- KaratBid `CB2UDVFQBCGRDZFCM2MRYEGOHLRGEYQYRD6BVBON46X4MLIFUYR2AB2U` — WASM 28,488 bytes, `9351e4b05307d1d57e187a0fed8cfa3df00c9fe88870f0df662993a07044462a`
+- Controlled mock oracle, labelled, `is_mock()` = true, 8 decimals, USD:
+  `CDTF3I5MR4OJ2G5NS3SNNP245BQ2GAA3R3T34HH6B7L2A2WWPEO7DGBQ` — WASM 3,533 bytes, `272b115c110f70abfed70b1f2b994b8386dd89f27663b04c56dfcfa259e8a65f`
+- Seller payout account (owner = seller, read back):
+  `CBQQZ6VZZTMEXMFKZR2YUYBJRZ6I275455YTAMZPWDYZW462JODZMGOP` — WASM 1,712 bytes, `4944d0e6b39a97d6ddbbbfc4484026509e8d6688b55ff117b319d015c6a28fd5`
+- TESTDOLLAR Stellar Asset Contract (7 decimals, symbol TESTDOLLAR,
+  issuer = admin; a test dollar, not USDT0): `CBETAZYU7KZNN5IPOYSL3XUSVRZJBWUG2MMFQT7OEV6ZJLUHQF7NQBBY`
+- Muxed W payout for lot 1: `WBQQZ6VZZTMEXMFKZR2YUYBJRZ6I275455YTAMZPWDYZW462JODZMAAAAAAAAAAAAGVEW`
+- Controlled accounts: admin/issuer `GCRCDY6IN6M2KFCBSQ5ZKWHN3HEPB4O32XXAX27RGETXP3QAYVEFMK26`,
+  seller `GC3MEKNPCSB5LGAUTIE4WHCGWYTFBFDJCHE5WJE5VQEPUYDFQFTTQ4QP`,
+  refiner A `GDYURIZVM5F3XL4DPQIWDUBXOFII4QIDY3NOXUCFXA4SU5AGFYGSR55Z`,
+  refiner B `GCIC57YRDWHIQ5MELU2LMPMETYIVXED6JXFPKL32SE22UNPAY65KPLYU`
+- Reference-token config value `CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO` is the mainnet XAUM
+  contract strkey used only as the mock oracle's asset identifier on
+  testnet. No testnet XAUM token is claimed and nothing calls it. The
+  mock was seeded with a dated mainnet read, raw 367369500000
+  (3673.695 USD per XAUM token, 8 decimals), timestamp 1797451430 =
+  2026-12-16T20:03:50Z, true timestamp kept — a labelled mock, not a
+  live feed. The reference is per XAUM token, never spot melt. Age at
+  lot creation 3,524 seconds, inside `max_age_secs` 43200.
+
+## What happened
+
+KaratBid was initialised with the admin, mock, XAUM identifier,
+TESTDOLLAR, 43200 and a fresh ML-DSA-44 verifying key (config read-back
+matched the generated key). Lot 1 came first, with the W payout, id 1:
+18k, 100000 mg, duration 86400, created_at 1797454954
+(2026-12-16T21:02:34Z), expires_at 1797541354 (2026-12-17T21:02:34Z),
+snapshot 367369500000 at 1797451430, reference 88584027686
+(8,858.4027686 TESTDOLLAR). `get_lot` read back the payout contract,
+payout_id 1 and the exact W strkey.
+
+The headline flip, batch 0, offer expiry = lot expiry:
+
+- Offer 1 (A): 9500 bps, refining 5000000000, handling/assay 0,
+  net 79154826301 (7,915.4826301)
+- Offer 2 (B): 9200 bps, refining 500000000, handling/assay 0,
+  net 80997305471 (8,099.7305471)
+
+`best_offer(1,0)` = 2 — the lower headline wins on net. Exactly
+80997305471 seven-decimal units (8,099.7305471 TESTDOLLAR) were minted to B (trustlines first), offer 2 was
+accepted, and settlement moved funds directly buyer to W, with the
+seller as source and a buyer Soroban authorisation entry covering the
+settle and the asset transfer to the exact W. Settle
+`f646b05883c4cdd63322e0c65eb7f27e23ae83d59dd85cad70202f7d0e40e096` succeeded at ledger 6286291 and returned 80997305471.
+The RPC transfer event from the asset contract carries amount i128
+80997305471 and **to_muxed_id u64 1**. Horizon effects
+`0026999414258167809-0000000001` (account_debited, B, 8099.7305471
+TESTDOLLAR) and `0026999414258167809-0000000002` (contract_credited,
+payout contract, 8099.7305471 TESTDOLLAR) carry no muxed id; the id is
+in the RPC contract event. Balances after settlement: B 0, seller 0,
+payout 80997305471, KaratBid 0. The owner then withdrew 80997305471
+from the payout account to the seller. Final: seller 80997305471, A 0,
+B 0, payout 0, KaratBid 0 (an admin asset "balance" read is the issuer
+max-i64 convention, not holdings). Batch Sold (a lot has no Sold status), offer 2 Settled,
+best_offer after sold = 0.
+
+Refusals were simulations against live testnet state, **not included
+transactions**: duplicate settle of offer 2 gave `Error(Contract, #28)`
+OfferNotAccepted; an attempt to accept the other offer (offer 1) after sale gave `Error(Contract, #19)`
+BatchNotOpen; a corrupted ML-DSA signature gave
+`Error(Crypto, InvalidInput)` with the nonce still 0; replay of the
+consumed signature after cancel gave `Error(Crypto, InvalidInput)` with
+the nonce still 1.
+
+CAP-0087 live: upgrade_nonce 0, the upgrade message for the deployed
+hash read back, signed with `tools/upgrade-signer`, admin
+`propose_upgrade` succeeded
+(`fc0b0237973261394206c45b6d9bef210d1f76c6e1f06267ab381a489d6793c8`),
+eta 1797541554 (2026-12-17T21:05:54Z), pending upgrade = that eta and
+the deployed WASM hash, nonce 1, then `cancel_upgrade` succeeded
+(`fef0f15abc3aa9e6c90a113d512f5c6e86bbe662ec408728c711bfe91be39c37`)
+and pending read back null. **The upgrade was never executed.** The
+proposal fee charged was 205,041 stroops of testnet XLM, with the live
+ML-DSA verification cost inside it, not isolated.
+
+A failure kept plainly: the first settle envelope
+`a5b17ef60f747cfde9024f52b71068ce2e3e0c1618a1c3af8a8f15ce08ab818c` was
+rejected at submission with `TxBadAuthExtra` (known outcome, not
+included, balances and state read back unchanged) because the CLI left
+the buyer Soroban authorisation entry void. The cure was authorising
+that entry with the Stellar SDK and keeping only the seller envelope
+signature; that is the successful settle above.
+
+## Transactions (all Horizon-verified successful; fee = stroops of testnet XLM)
+
+- friendbot-admin 65e8fe3cb3c549e31e78265a4cf4ace4f3f194b5d0e47f5b3cf11abc3eb52dbd ledger 6286228 2026-12-16T20:59:54Z
+- friendbot-seller 98c909a8cd3befac47cbaab756acdff5b4ef118c317f6b53cf93b333e138a464 6286229 20:59:59Z
+- friendbot-refiner-a de779dc3760130875eabe1d7bf1aa42721779bb6e18a53e946dc9843d90d7619 6286230 21:00:04Z
+- friendbot-refiner-b 7e35a91858f510152499ea9ea9fec88e283b8b49c36293376cb8b6f06064e5b9 6286231 21:00:09Z
+- mock-wasm-upload fbaec40ddd9b68a7dec9bd42848290699a758b6deb2dd18bc7d1ba6e7e8134b7 6286235 21:00:29Z fee 15955499
+- mock-deploy 8db1e71b3e8a0a5b3239563102cb3e7a2d94046836ae211e8243a37ffe560369 6286236 21:00:34Z fee 52845
+- testdollar-sac-deploy fb40947e8e4a2d74ff545bbecdc86d1f94da7ed6fe660490ed8b307d9089ae99 6286239 21:00:49Z fee 233724
+- payout-wasm-upload ac81451b38588955a2d04e43d9a28c73e95ab45f390320cc2f8175db2e4bfffd 6286241 21:00:59Z fee 9432814
+- payout-deploy e335cbad151340d4eeb97e25cf5b0ef9a15f8c408f49085e7a4e837fef628c1d 6286242 21:01:04Z fee 52811
+- karatbid-wasm-upload ce569bc835b547edebaad523d76e10801a05bb7f7167eb57bebe742c55f1ff01 6286243 21:01:09Z fee 92535069
+- karatbid-deploy 44b1de9d150da496f7c581ca1a10bc8557db9d4b617c835eb159bde391b62204 6286244 21:01:14Z fee 52948
+- mock-init e9a39df4012c1c66ee37a616020c5de470dd8e7cf19e84a13bfee2f977e91506 6286248 21:01:34Z fee 73741
+- mock-set-price e9320aaedd6d22c576e8cded0808290b39a063833426e695e2d1fdf00fcc269d 6286249 21:01:39Z fee 53244
+- payout-init c90860526f6ba453fd7b345414e8f0ca3f6456be577f2b2c284bd18021ac2b2a 6286250 21:01:44Z fee 21973183
+- karatbid-init 9664ce9058df7d6c059d8666b9b27810d6628231617b88aac288f44c336df98b 6286252 21:01:54Z fee 216143524
+- trust-seller e9f6654facb1549382b40b3c89ed8c423e44fab225fc88b9e009d81681de917f 6286255 21:02:09Z fee 100
+- trust-refiner-a a897ed81d614f60e1fb33fc8fe8269cb0a6d5b6b95c706e4b2b11a3167f5d060 6286256 21:02:14Z fee 100
+- trust-refiner-b 457b9af0f91cccd754753a4e261f44f147074a6beeb0f460ad110067189ba943 6286257 21:02:19Z fee 100
+- create-lot-w 67e20650bf56f74bf3019e666ef518c33ff16d8bf1b23e289255a79e0d1986b2 6286260 21:02:34Z fee 1146811
+- offer-a 31ef3a9d46a8a52bc32bfb5ce76c29fdcb9b44ebea93e59833c1674a2958cc9a 6286264 21:02:54Z fee 922392
+- offer-b 3a2570a2e507616a00a48c38843174028f1acb91d498808bd5a349724971c2c0 6286266 21:03:04Z fee 737528
+- mint-testdollar-b 5292bd00816ca0712bc4476d58204a8b73a3666d378fb86f9576138415fc9d21 6286269 21:03:19Z fee 4614
+- accept e9baadfaaf5acf96ee42efde0ccc4c2866abd8616fa6dceaa2495ab7a5c84ced 6286270 21:03:24Z fee 17770
+- settle f646b05883c4cdd63322e0c65eb7f27e23ae83d59dd85cad70202f7d0e40e096 6286291 21:05:09Z fee 461756
+- withdraw a1e5f255b7cb4de457ce52bc7d6233c010a054fdeee30126e848417e6e84e56f 6286296 21:05:34Z fee 6820
+- propose-upgrade-ml-dsa fc0b0237973261394206c45b6d9bef210d1f76c6e1f06267ab381a489d6793c8 6286300 21:05:54Z fee 205041
+- cancel-upgrade fef0f15abc3aa9e6c90a113d512f5c6e86bbe662ec408728c711bfe91be39c37 6286302 21:06:04Z fee 3906
+
+## CAP-0088 millisecond audit
+
+`scripts/ledger-ms-audit.py` over all 27 hashes. All protocol 30, arm 3
+(signedMs), `closeTime == closeTimeMs//1000` and the header sequence
+verified by the script; no same-whole-second pair. Bound: milliseconds
+order ledgers, never transactions inside one ledger.
+
+```
+ledger=6286228 close_ms=1797454794365 tx=65e8fe3c… (friendbot-admin)
+ledger=6286229 close_ms=1797454799365 gap_ms=5000
+ledger=6286230 close_ms=1797454804365 gap_ms=5000
+ledger=6286231 close_ms=1797454809365 gap_ms=5000
+ledger=6286235 close_ms=1797454829365 gap_ms=20000
+ledger=6286236 close_ms=1797454834365 gap_ms=5000
+ledger=6286239 close_ms=1797454849365 gap_ms=15000
+ledger=6286241 close_ms=1797454859365 gap_ms=10000
+ledger=6286242 close_ms=1797454864365 gap_ms=5000
+ledger=6286243 close_ms=1797454869365 gap_ms=5000
+ledger=6286244 close_ms=1797454874365 gap_ms=5000
+ledger=6286248 close_ms=1797454894365 gap_ms=20000
+ledger=6286249 close_ms=1797454899365 gap_ms=5000
+ledger=6286250 close_ms=1797454904365 gap_ms=5000
+ledger=6286252 close_ms=1797454914365 gap_ms=10000
+ledger=6286255 close_ms=1797454929365 gap_ms=15000
+ledger=6286256 close_ms=1797454934365 gap_ms=5000
+ledger=6286257 close_ms=1797454939365 gap_ms=5000
+ledger=6286260 close_ms=1797454954365 gap_ms=15000 (create-lot-w)
+ledger=6286264 close_ms=1797454974365 gap_ms=20000
+ledger=6286266 close_ms=1797454984365 gap_ms=10000
+ledger=6286269 close_ms=1797454999365 gap_ms=15000
+ledger=6286270 close_ms=1797455004365 gap_ms=5000
+ledger=6286291 close_ms=1797455109365 gap_ms=105000 (settle)
+ledger=6286296 close_ms=1797455134365 gap_ms=25000
+ledger=6286300 close_ms=1797455154365 gap_ms=20000 (propose ML-DSA)
+ledger=6286302 close_ms=1797455164365 gap_ms=10000 (cancel)
+```
+
+Costs: the 23 fee rows listed above sum to 360066340 stroops of testnet
+XLM; Horizon fees for all 27 transactions, including four Friendbot
+fundings at 100 each, total 360066740. KaratBid init was 216143524 (the
+1312-byte key and storage rent), WASM upload 92535069, lot 1146811,
+offers 922392 and 737528, accept 17770, settle 461756, withdraw 6820;
+that ongoing lot/offers/accept/settle/withdraw subtotal is 3293077,
+excluding deployment, init, trustlines, mint, upgrade proposal/cancel,
+re-seeds and TTL extension. Testnet figures, not a mainnet price claim.
+
+The demo is dated. Equality passes at 2026-12-17T08:03:50Z (age exactly
+43200); the earliest stale whole second is 2026-12-17T08:03:51Z, subject
+to ledger close. No re-seed is claimed here. Actual storage lifetimes
+read at ledger 6286941, collected 2026-12-16T21:59:23Z: KaratBid instance
+and code until 6686252; labelled mock instance 6407195 and code 6407194;
+payout instance and code 6686250; TESTDOLLAR instance 6407198; lot 1
+6686260; offers 6686264 and 6686266; batch offers 6686264. At five-second
+ledgers the mock and TESTDOLLAR lifetimes end around 2026-12-23T21:00Z,
+earlier at faster cadence, well before KaratBid. Restoration may be
+needed if entries archive; the keeper script does not promise it.
+Captured public proof is in `evidence/2026-12-16/manifest.json`, checked
+offline by `scripts/verify-journey.py` and replayed by `scripts/replay.py`.
+
+## Bounds
+
+Testnet only; controlled accounts; a labelled mock price from a dated
+mainnet read, not a live feed; TESTDOLLAR is a test dollar, not USDT0,
+and has no value; refusal checks are live-state simulations, not
+included transactions; the upgrade was proposed and cancelled, never
+executed; the W id is attribution in the transfer event, with funds
+pooled in the seller payout account; Horizon effects carried no muxed
+id (the RPC event had it); the optional plain-seller second lot was not
+run (the W lot plus withdraw covers the payout path; the plain default
+is covered in tests). No users, volume, escrow or custody by KaratBid,
+assay, insurance, shipping, or commercial compliance is claimed. The
+reference is the USD price of one XAUM token, never spot melt.

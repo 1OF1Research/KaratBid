@@ -1,0 +1,4 @@
+/target/
+**/target/
+/upgrade-proof/test_snapshots/
+/migration-proof/test_snapshots/

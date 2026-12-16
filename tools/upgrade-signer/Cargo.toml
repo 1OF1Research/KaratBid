@@ -1,0 +1,11 @@
+[workspace]
+
+[package]
+name = "karatbid-upgrade-signer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Off-chain ML-DSA-44 signer for KaratBid upgrade proposals (CAP-0087)"
+
+[dependencies]
+ml-dsa = { version = "=0.1.2", default-features = false, features = ["alloc"] }

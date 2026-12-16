@@ -1,0 +1,14 @@
+[workspace]
+
+[package]
+name = "karatbid-upgrade-proof"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Local real-WASM upgrade proof for KaratBid (test only)"
+
+[dev-dependencies]
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+karatbid = { path = "../contracts/karatbid" }
+controlled-mock-oracle = { path = "../contracts/controlled-mock-oracle" }
+karatbid-upgrade-signer = { path = "../tools/upgrade-signer" }

@@ -1,0 +1,15 @@
+[package]
+name = "payout-account"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Seller-owned payout account for KaratBid muxed W destinations (CAP-0084)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

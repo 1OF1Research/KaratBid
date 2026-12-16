@@ -1,0 +1,15 @@
+[package]
+name = "controlled-mock-oracle"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Controlled mock SEP-40 oracle for KaratBid testnet journey - test only, never a live feed"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
