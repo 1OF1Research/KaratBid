@@ -5,7 +5,11 @@ September 2015"), 2026-12-16T20:59:54-21:06:57Z, $0, fresh controlled
 accounts funded by Friendbot, a labelled mock oracle and a labelled
 `TESTDOLLAR`. Every contract invoke was simulated before sending;
 deploys used `--optimize=false`, so on-chain WASM hashes equal the
-hashes below. No mainnet write, no users, no volume.
+hashes below. No mainnet write, no users, no volume. PROOF.md indexes
+this run, the later client summary and the failures side by side, with
+digests. This first account is run 1, the original controlled capture;
+the client-script repeat at the end is run 2, a thinner summary, and
+no receipt from one is ever attached to the other.
 
 ## Contracts and accounts
 
@@ -28,7 +32,11 @@ hashes below. No mainnet write, no users, no volume.
   (3673.695 USD per XAUM token, 8 decimals), timestamp 1797451430 =
   2026-12-16T20:03:50Z, true timestamp kept — a labelled mock, not a
   live feed. The reference is per XAUM token, never spot melt. Age at
-  lot creation 3,524 seconds, inside `max_age_secs` 43200.
+  lot creation 3,524 seconds, inside `max_age_secs` 43200. That is the
+  one dated price observation this lot used; the 2026-12-14 base and
+  scale check in README.md (USD, 8 decimals, 3677.605 at that read) is
+  a separate observation, never the lot price. The mock cannot
+  authenticate its seed.
 
 ## What happened
 
@@ -50,7 +58,8 @@ The headline flip, batch 0, offer expiry = lot expiry:
 
 `best_offer(1,0)` = 2 — the lower headline wins on net. Exactly
 80997305471 seven-decimal units (8,099.7305471 TESTDOLLAR) were minted to B (trustlines first), offer 2 was
-accepted, and settlement moved funds directly buyer to W, with the
+accepted, and settlement moved funds buyer to the seller-designated W
+payout — that is all "direct" means here — with the
 seller as source and a buyer Soroban authorisation entry covering the
 settle and the asset transfer to the exact W. Settle
 `f646b05883c4cdd63322e0c65eb7f27e23ae83d59dd85cad70202f7d0e40e096` succeeded at ledger 6286291 and returned 80997305471.
@@ -130,7 +139,7 @@ signature; that is the successful settle above.
 verified by the script; no same-whole-second pair. Bound: milliseconds
 order ledgers, never transactions inside one ledger.
 
-```
+```text
 ledger=6286228 close_ms=1797454794365 tx=65e8fe3c… (friendbot-admin)
 ledger=6286229 close_ms=1797454799365 gap_ms=5000
 ledger=6286230 close_ms=1797454804365 gap_ms=5000
@@ -209,13 +218,29 @@ Lot 1 reference 88584027686, best offer 2, net 80997305471, settle
 `a39befd28090682fcc89eb1b26ecb640956716fe6262651fe92a2b0f842ea48a`
 ledger 6287350, RPC to_muxed_id 1, final seller 80997305471 and payout,
 KaratBid and buyer 0; ML-DSA proposal made and cancelled, never executed;
-duplicate settle refused in simulation. Full public record:
-`evidence/2026-12-16/client-journey.json`.
+duplicate settle refused in simulation (the named 28th step, not an
+included transaction). Public records:
+`evidence/2026-12-16/client-manifest.json` (259,105 bytes, SHA-256
+`08657d3e3053694e0994cb5f4960a77a2fdd5ad84571ddd2103f3f593c7ac527`,
+collected read-only 2026-12-16T23:04:20Z; raw receipts for all 27
+transactions) beside the earlier client summary
+`evidence/2026-12-16/client-journey.json` (the price and timestamp
+above are recorded here, not in that summary). Run 1's event and receipts belong to run 1 alone. The
+client as it stood that day ran this; a later change to client
+behaviour needs a fresh demonstration.
 
 Failed attempts kept honest: Friendbot 403 on a bare urllib user-agent;
 asset deploy txMALFORMED before SDK prepare; CLI 30.0.1 --build-only
 refusing --wasm-hash; one run cut by an operator time bound after accept
-had landed (read back on chain, left incomplete). Each fix is in the
-script with its measured reason. The keeper works on client-created
-private directories (keys.json); the hand-run demo's other key shape is
-refused plainly, never converted.
+had landed (read back on chain, left incomplete; superseded only for
+completion by the complete client run above, with its outcome and
+cause kept here). Each fix is in the script with its measured reason.
+No successful keeper execution is evidenced: a 2026-12-16 review found
+its WASM-hash selection did not match the client record's keys; the
+mapping is now explicit and fail-closed with self-tests, but no
+successful keeper run followed, so no
+availability, extension or restoration claim rests on the keeper, and
+the hand-run demo's other key shape is refused plainly, never
+converted. Quoted net after three stated deductions is the exact
+phrase throughout; the controlled difference is never a customer
+saving.

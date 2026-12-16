@@ -2,3 +2,22 @@
 **/target/
 /upgrade-proof/test_snapshots/
 /migration-proof/test_snapshots/
+
+# Private run material belongs outside this tree. These guards are a
+# backstop, never a licence to keep it here: client keys and journals,
+# the ML-DSA seed, CLI config, environment files and caches.
+keys.json
+journey.json
+*.seed
+upgrade-seed*
+stellar-config/
+.stellar/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+.cargo/

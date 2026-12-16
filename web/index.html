@@ -3,29 +3,138 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KaratBid — quotes ranked by quoted net, seller chooses</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.5}
-table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.5rem;text-align:right}
+body{font-family:system-ui,sans-serif;max-width:780px;margin:2rem auto;padding:0 1rem;line-height:1.55;color:#1a1a1a}
+table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}
+td,th{border:1px solid #bbb;padding:.5rem;text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}.win{font-weight:700;background:#f3e5b8}
-label{display:block;margin:.6rem 0}input,select{padding:.4rem;width:12rem}
-small{color:#555}
+label{display:block;margin:.6rem 0}input,select{padding:.45rem;max-width:100%}
+fieldset{margin:1rem 0;border:1px solid #bbb}legend{font-weight:700}
+.truth,.decline{background:#f4f4f4;border-left:4px solid #666;padding:.7rem 1rem}
+code{overflow-wrap:anywhere}:focus-visible{outline:3px solid #005fcc;outline-offset:2px}
 </style></head><body>
 <h1>KaratBid</h1>
-<p>Refiners quote a headline percentage, then take deductions. KaratBid ranks
-offers by the <strong>quoted net after the three entered deductions</strong>, priced off one
-shared reference: the USD price of one XAUM token from a SEP-40 oracle on
-Stellar. A per-token reference, never spot melt.</p>
-<p><small>This page mirrors the contract's exact integer arithmetic (BigInt,
-floor rounding) for inspection. Figures below are synthetic until you enter a
-live oracle read; the contract, not this page, is the authority.</small></p>
+<p>Two quotes on one agreed batch, ranked by <strong>quoted net after three
+stated deductions</strong> off one shared reference: the USD price of one
+XAUM token, never spot melt. Ranking is advisory; the seller chooses.</p>
+<p class="truth"><strong>Truth labels.</strong> A $0 Stellar testnet
+demonstration with fresh controlled accounts, a <strong>labelled mock</strong>
+seeded from a reported dated read, valueless <strong>TESTDOLLAR</strong>, and
+<strong>synthetic offers</strong> that are quotes from no firm. No users, no
+pilot, no escrow, no custody by KaratBid, no assay, shipping, insurance, or
+commercial compliance are claimed. No wallet is used on this page, and there
+is no open order book here.</p>
 
-<label>Reference, USD per XAUM token <input id="price" value="3600.00"></label>
-<label>Karat <select id="karat"><option>8</option><option>9</option><option>10</option><option>14</option>
-<option selected>18</option><option>22</option><option>24</option></select></label>
-<label>Gross grams <input id="grams" value="100"></label>
-<p id="ref"></p>
-<table><thead><tr><th>Offer (synthetic)</th><th>Headline</th><th>Deductions</th>
-<th>Quoted net</th></tr></thead><tbody id="rows"></tbody></table>
-<p id="verdict"></p>
+<fieldset><legend>Choose one view</legend>
+<label><input type="radio" name="mode" id="mode-captured" checked>
+Captured replay (the recorded sale, fixed)</label>
+<label><input type="radio" name="mode" id="mode-hypothetical">
+Hypothetical comparison (your edits, still synthetic)</label>
+<label><input type="radio" name="mode" id="mode-current">
+Current read (how to ask testnet now)</label>
+</fieldset>
+
+<section id="view-captured" aria-labelledby="captured-h">
+<h2 id="captured-h">Captured replay — original run, 2026-12-16</h2>
+<p>This receipt never changes when the hypothetical view is edited.
+Labelled-mock snapshot <strong>3,673.695 USD per XAUM token</strong> at
+2026-12-16 20:03:50 UTC; the mock cannot authenticate its seed. One batch,
+<strong>18k, 100 g</strong> (100,000 mg), lot created 2026-12-16 21:02:34 UTC,
+lot and both offers expiring 2026-12-17 21:02:34 UTC — one day in this
+example; v1 allows a maximum of <strong>14 days</strong>.</p>
+<p>Exact integer calculation (floor at each step, 7-decimal TESTDOLLAR):
+reference = floor(367,369,500,000 × 100,000 × 18 × 10,000 /
+(24 × 311,034,768 × 10)) = 88,584,027,686 units =
+<strong>8,858.4027686 TESTDOLLAR</strong>. Each net =
+floor(reference × bps / 10,000) − refining − handling − assay.</p>
+<table><caption>Recorded synthetic terms and quoted nets, TESTDOLLAR</caption>
+<thead><tr><th scope="col">Synthetic offer</th><th scope="col">Headline</th>
+<th scope="col">Refining</th><th scope="col">Handling</th><th scope="col">Assay</th>
+<th scope="col">Quoted net</th><th scope="col">Stored status</th></tr></thead>
+<tbody>
+<tr><td>A (offer 1)</td><td>9,500 bps (95%)</td><td>500.0000000</td><td>0.0000000</td>
+<td>0.0000000</td><td>7,915.4826301</td><td>Live, ineligible after the sale</td></tr>
+<tr class="win"><td>B (offer 2)</td><td>9,200 bps (92%)</td><td>50.0000000</td><td>0.0000000</td>
+<td>0.0000000</td><td>8,099.7305471</td><td>Settled</td></tr>
+</tbody></table>
+<p>A's three extra percentage points add 265.7520830 after flooring, but its
+deductions are 450.0000000 higher, so <strong>B leads by 184.2479170
+TESTDOLLAR</strong>. That is a controlled quote comparison, never a customer
+saving. Advisory result: B. The seller chose B; either live offer was the
+seller's choice.</p>
+<p>Batch <strong>Sold</strong>, offer 2 <strong>Settled</strong> in the same
+transaction. Buyer and seller authorized payment of 80,997,305,471 units to
+the seller's W payout, <strong>W ID 1</strong>
+(<code>WBQQZ6VZZTMEXMFKZR2YUYBJRZ6I275455YTAMZPWDYZW462JODZMAAAAAAAAAAAAGVEW</code>);
+the ID carries attribution, funds pool in the seller-owned payout contract,
+and it is neither unique nor a sub-balance. The payout owner then withdrew to
+the seller; KaratBid and payout balances read zero at collection. The upgrade
+was proposed and cancelled, never carried out on chain.</p>
+<ul>
+<li>Settlement transaction, ledger 6,286,291:
+<a href="https://horizon-testnet.stellar.org/transactions/f646b05883c4cdd63322e0c65eb7f27e23ae83d59dd85cad70202f7d0e40e096">f646b058…e40e096</a>
+(testnet records can age out; the saved receipt below is the durable copy)</li>
+<li>Withdrawal transaction:
+<a href="https://horizon-testnet.stellar.org/transactions/a1e5f255b7cb4de457ce52bc7d6233c010a054fdeee30126e848417e6e84e56f">a1e5f255…e84e56f</a></li>
+<li>Same-run receipt: <a href="../evidence/2026-12-16/manifest.json">evidence/2026-12-16/manifest.json</a>,
+replayed keyless by <code>python3 scripts/replay.py --run original</code></li>
+</ul>
+</section>
+
+<section id="view-hypothetical" aria-labelledby="hypo-h" hidden>
+<h2 id="hypo-h">Hypothetical comparison — synthetic, always</h2>
+<p>Edits here are a separate what-if. Entering a newer price does not make
+these offers real: the offers stay synthetic, outputs stay valueless
+TESTDOLLAR, and the captured receipt above is untouched. Arithmetic mirrors
+the contract (BigInt, floor rounding, seven decimals); the contract, not
+this page, is the authority. Reset restores the recorded synthetic terms:
+3,673.695, 18k, 100 g.</p>
+<label for="price">Reference, USD per XAUM token (above 0, at most 100,000, 8 decimals)</label>
+<input id="price" value="3673.695" inputmode="decimal">
+<label for="karat">Karat</label>
+<select id="karat"><option>8</option><option>9</option><option>10</option><option>14</option>
+<option selected>18</option><option>22</option><option>24</option></select>
+<label for="grams">Gross grams (above 0, at most 10,000, whole milligrams)</label>
+<input id="grams" value="100" inputmode="decimal">
+<div id="offer-fields"></div>
+<label for="choice">Seller's choice in this labelled example</label>
+<select id="choice"><option value="-1">not chosen yet</option>
+<option value="0">Synthetic A</option><option value="1">Synthetic B</option></select>
+<p><button type="button" id="reset">Reset to the recorded synthetic terms</button></p>
+<p id="ref" aria-live="polite"></p>
+<table><caption>Hypothetical synthetic offers, TESTDOLLAR</caption>
+<thead><tr><th scope="col">Offer</th><th scope="col">Headline</th>
+<th scope="col">Three deductions</th><th scope="col">Quoted net</th></tr></thead>
+<tbody id="rows"></tbody></table>
+<p id="verdict" aria-live="polite"></p>
+</section>
+
+<section id="view-current" aria-labelledby="current-h" hidden>
+<h2 id="current-h">Current read</h2>
+<p>This page makes no network call and holds no key, so it cannot show
+current state and does not pretend to. One keyless command does, for a named
+run and known lot:</p>
+<p><code>python3 scripts/replay.py --run original --live --lot 1</code></p>
+<p>It prints the captured history first, then current testnet reads kept
+apart: every batch of that lot, each offer, the time of the read, and why an
+offer is or is not eligible. A losing offer still stored as Live does not
+make an open batch. v1 has no lot enumeration, so a known lot id is required.
+Archived, unavailable, missing-CLI, and timeout states are reported as such;
+a failed current read never rewrites the historical receipt.</p>
+</section>
+
+<section aria-labelledby="published-h">
+<h2 id="published-h">Published terms this calculator declines to rank</h2>
+<p>Checked 2026-12-16, against the 100 g example. A fair ranking needs the
+same agreed weight and purity basis, benchmark, observation time, payment
+unit, and usable quote window, with eligibility met and fees known. Where a
+meaningful input is unknown — assay, shipping, stones, insurance, issuer
+restrictions, minimums, quote firmness, settlement timing — the honest
+answer is to decline, not to invent a net. No figure below is put on a
+leaderboard, and the synthetic offers above are quotes from no firm.
+Client-side check only: v1 enforces no real refiner schedule.</p>
+<div id="published"></div>
+<p>Full desk record: <a href="../MARKET.md">MARKET.md</a>.</p>
+</section>
 
 <script>
 // PURE START (tested by calculator.test.js)
@@ -39,60 +148,155 @@ function parseDecimal(text, digits){
   return BigInt(m[1]) * 10n ** BigInt(digits) +
     BigInt((m[2] || "").padEnd(digits, "0") || "0");
 }
-const OFFERS = [
-  {name:"Refiner A", bps:9500n, deductions:5000000000n},
-  {name:"Refiner B", bps:9200n, deductions:500000000n},
+const BASIS = {
+  agreed: "same agreed weight, purity, benchmark, time, unit and window; eligible, fees known",
+  "different-basis": "a different basis (for example assayed content or settlement-day price)",
+  unknown: "a meaningful input unknown (assay, shipping, stones, insurance, firmness, timing)",
+  "outside-minimum": "outside a published minimum or eligibility condition",
+};
+const RECORDED = {price:"3673.695", karat:18, grams:"100", offers:[
+  {name:"Synthetic A", bps:"9500", refining:"500", handling:"0", assay:"0", basis:"agreed"},
+  {name:"Synthetic B", bps:"9200", refining:"50", handling:"0", assay:"0", basis:"agreed"},
+]};
+// Published terms checked 2026-12-16. Deliberately no net field: turning an
+// incomplete schedule into a fictitious net is the fault this page refuses.
+const PUBLISHED = [
+  {name:"Midwest Refineries", url:"https://midwestrefineries.com/gold-buyer-broker/",
+   terms:"95% of pure gold, settlement-day spot, melting and assay from three troy ounces, separate choices for payment.",
+   verdict:"Declined: a nominal 18k XAUM snapshot establishes neither the assayed amount nor the future settlement price. Excluded from the synthetic ranking."},
+  {name:"Dillon Gage", url:"https://dillongage.com/precious-metals-refining/faq-2/",
+   extra:{label:"March 11 schedule", url:"https://dillongage.com/forms/RefiningFeeSchedule.pdf"},
+   terms:"FAQ: an application for new customers and $10,000 in qualifying metal value. Schedule, separately: a $250 fee floor outside powder lots, $30 gold/silver assay, a three-ozt minimum for stone removal.",
+   verdict:"Declined: the eligibility condition is missing here, and 8,858.4027686 TESTDOLLAR is not measured against a real $10,000 threshold as if they were the same thing. No guessing how charges combine."},
+  {name:"Specialty Metals", url:"https://specialtymetals.squarespace.com/smelting-refining/gold-karat-gold",
+   terms:"98%, a $200 processing fee, a standard minimum described as 5 troy ounces / 160 grams; custom quotes allowed for other sizes.",
+   verdict:"Outside published standard terms. Custom quote needed. This 100 g batch is below either published weight figure; rejection is not inferred and 98% goes on no leaderboard."},
 ];
-function evaluate(priceText, karat, gramsText){
+function evaluate(priceText, karat, gramsText, offers){
+  offers = offers || RECORDED.offers;
   const priceRaw = parseDecimal(priceText, 8);
   const grossMg = parseDecimal(gramsText, 3);
   if (priceRaw === null || priceRaw <= 0n || priceRaw > 10000000000000n)
-    return {error:"Reference must be above $0 and at most $100,000 per token, with at most 8 decimals."};
+    return {error:"Reference must be above 0 and at most 100,000 USD per token, with at most 8 decimals."};
   if (![8,9,10,14,18,22,24].includes(karat))
-    return {error:"Karat is not one the contract supports."};
+    return {error:"Karat is not one the contract supports (8, 9, 10, 14, 18, 22, 24)."};
   if (grossMg === null || grossMg <= 0n || grossMg > 10000000n)
     return {error:"Gross weight must be above 0 and at most 10,000 grams, in whole milligrams."};
   const ref = referenceValue(priceRaw, karat, grossMg);
   if (ref === 0n)
     return {error:"That reference and weight floor to zero settlement units; the contract refuses a zero-priced batch."};
-  const nets = OFFERS.map(o => ref * o.bps / 10000n - o.deductions);
-  // The contract refuses a non-positive net, so only a positive net can win;
+  const parsed = [];
+  for (const o of offers){
+    if (!/^\d+$/.test(String(o.bps).trim()) || BigInt(o.bps) < 1n || BigInt(o.bps) > 12000n)
+      return {error:o.name + ": headline must be a whole number of basis points, 1 to 12,000 (the contract bound)."};
+    const d = {};
+    for (const k of ["refining","handling","assay"]){
+      d[k] = parseDecimal(o[k], 7);
+      if (d[k] === null || d[k] > 1000000000000000000n)
+        return {error:o.name + ": " + k + " deduction must be zero or more TESTDOLLAR, at most 7 decimals."};
+    }
+    if (!(o.basis in BASIS)) return {error:o.name + ": pick a quote basis."};
+    parsed.push({name:o.name, bps:BigInt(o.bps), ...d, basis:o.basis});
+  }
+  // Comparability before arithmetic: an incompatible pair gets no nets.
+  const declined = parsed.filter(o => o.basis !== "agreed")
+    .map(o => o.name + " rests on " + BASIS[o.basis] + ".");
+  if (declined.length)
+    return {ref, declined, offers:parsed,
+      error:"Declined to rank. " + declined.join(" ") +
+        " A fair ranking needs the same agreed basis, eligibility met, and fees known; no net is invented."};
+  const nets = parsed.map(o =>
+    ref * o.bps / 10000n - o.refining - o.handling - o.assay);
+  // The contract refuses a non-positive net, so only a positive net can rank;
   // ties stay with the earlier offer.
   let best = -1;
   nets.forEach((n,i) => { if (n > 0n && (best < 0 || n > nets[best])) best = i; });
-  return {ref, nets, best};
+  return {ref, nets, best, offers:parsed};
 }
-function usd(u){
+function units(u){ // 7-decimal TESTDOLLAR, always whole precision
   const sign = u < 0n ? "-" : ""; const a = u < 0n ? -u : u;
-  const whole = (a / 10000000n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  let frac = (a % 10000000n).toString().padStart(7, "0").replace(/0+$/, "");
-  if (frac.length < 2) frac = frac.padEnd(2, "0");
-  return sign + "$" + whole + "." + frac;
+  return sign + (a / 10000000n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") +
+    "." + (a % 10000000n).toString().padStart(7, "0");
 }
 function verdictText(r){
   if (r.best < 0)
     return "Neither synthetic offer has a positive quoted net at this size, so neither could be placed.";
-  const live = r.nets.filter(n => n > 0n);
-  if (live.length > 1 && live.every(n => n === live[0]))
-    return "Equal quoted net. " + OFFERS[r.best].name +
+  const live = r.nets.map((n,i)=>[n,i]).filter(([n]) => n > 0n);
+  if (live.length === 1)
+    return "Only " + r.offers[r.best].name + " has a positive quoted net, so it is the one placeable offer. The seller chooses.";
+  if (live.every(([n]) => n === live[0][0]))
+    return "Equal quoted net. " + r.offers[r.best].name +
       " ranks first because it was entered first. The seller chooses.";
-  return OFFERS[r.best].name + " ranks first by quoted net. The seller chooses.";
+  const other = live.find(([,i]) => i !== r.best)[0];
+  return r.offers[r.best].name + " ranks first by quoted net, ahead by " +
+    units(r.nets[r.best] - other) + " TESTDOLLAR. Ranking is advisory; the seller chooses.";
+}
+function choiceText(r, chosen){
+  if (chosen < 0 || r.error || r.best < 0) return "";
+  if (r.nets[chosen] <= 0n)
+    return " That choice could not be placed: its quoted net is not positive.";
+  if (chosen !== r.best && r.nets[chosen] < r.nets[r.best])
+    return " Labelled example: the seller chose the lower net (" +
+      r.offers[chosen].name + ", " + units(r.nets[chosen]) +
+      " TESTDOLLAR). Advisory ranking never overrides the seller.";
+  return " The seller chose " + r.offers[chosen].name + ".";
 }
 // PURE END
-function render(){
-  const r = evaluate(price.value, Number(karat.value), grams.value);
-  if (r.error){
-    document.getElementById("ref").textContent = r.error;
-    rows.innerHTML = ""; verdict.textContent = ""; return;
-  }
-  document.getElementById("ref").textContent =
-    "Named-reference value of this batch: " + usd(r.ref);
-  rows.innerHTML = OFFERS.map((o,i)=>
-    `<tr class="${i===r.best?"win":""}"><td>${o.name}</td><td>${Number(o.bps)/100}%</td>`+
-    `<td>${usd(o.deductions)}</td><td>${r.nets[i] > 0n ? usd(r.nets[i]) : "refused by the contract"}</td></tr>`).join("");
-  verdict.textContent = verdictText(r) +
-    " Fees, assay, shipping and token restrictions can change realized proceeds.";
+const $ = id => document.getElementById(id);
+const FIELDS = ["bps","refining","handling","assay","basis"];
+function buildOfferFields(){
+  $("offer-fields").innerHTML = RECORDED.offers.map((o,i) =>
+    `<fieldset><legend>${o.name} (synthetic)</legend>` +
+    `<label for="bps-${i}">Headline, basis points (1–12,000)</label>` +
+    `<input id="bps-${i}" value="${o.bps}" inputmode="numeric">` +
+    ["refining","handling","assay"].map(k =>
+      `<label for="${k}-${i}">${k[0].toUpperCase()+k.slice(1)} deduction, TESTDOLLAR</label>` +
+      `<input id="${k}-${i}" value="${o[k]}" inputmode="decimal">`).join("") +
+    `<label for="basis-${i}">Quote basis</label><select id="basis-${i}">` +
+    Object.entries(BASIS).map(([v,t]) =>
+      `<option value="${v}"${v===o.basis?" selected":""}>${t}</option>`).join("") +
+    `</select></fieldset>`).join("");
 }
-for (const el of [price, karat, grams]) el.addEventListener("input", render);
-render();
+function readOffers(){
+  return RECORDED.offers.map((o,i) => ({name:o.name,
+    ...Object.fromEntries(FIELDS.map(k => [k, $(k+"-"+i).value]))}));
+}
+function render(){
+  const r = evaluate($("price").value, Number($("karat").value), $("grams").value, readOffers());
+  if (r.error){ $("ref").textContent = r.error; $("rows").innerHTML = "";
+    $("verdict").textContent = ""; return; }
+  $("ref").textContent = "Named-reference value of this hypothetical batch: " +
+    units(r.ref) + " TESTDOLLAR (synthetic, valueless).";
+  $("rows").innerHTML = r.offers.map((o,i) =>
+    `<tr class="${i===r.best?"win":""}"><td>${o.name}</td><td>${o.bps} bps</td>` +
+    `<td>${units(o.refining)} + ${units(o.handling)} + ${units(o.assay)}</td>` +
+    `<td>${r.nets[i] > 0n ? units(r.nets[i]) : "refused by the contract"}</td></tr>`).join("");
+  $("verdict").textContent = verdictText(r) + choiceText(r, Number($("choice").value)) +
+    " Assay, shipping, stones, insurance, issuer restrictions and settlement timing sit outside these three deductions.";
+}
+function showMode(){
+  for (const m of ["captured","hypothetical","current"])
+    $("view-"+m).hidden = !$("mode-"+m).checked;
+}
+function reset(){
+  $("price").value = RECORDED.price; $("karat").value = String(RECORDED.karat);
+  $("grams").value = RECORDED.grams; $("choice").value = "-1";
+  RECORDED.offers.forEach((o,i) => FIELDS.forEach(k => $(k+"-"+i).value = o[k]));
+  render();
+}
+function init(){
+  buildOfferFields();
+  $("published").innerHTML = PUBLISHED.map(p =>
+    `<div class="decline"><h3><a href="${p.url}">${p.name}</a></h3><p>${p.terms}` +
+    (p.extra ? ` <a href="${p.extra.url}">${p.extra.label}</a>.` : "") +
+    `</p><p><strong>${p.verdict}</strong></p></div>`).join("");
+  for (const m of ["captured","hypothetical","current"])
+    $("mode-"+m).addEventListener("change", showMode);
+  const ids = ["price","karat","grams","choice",
+    ...RECORDED.offers.flatMap((_,i) => FIELDS.map(k => k+"-"+i))];
+  for (const id of ids) $(id).addEventListener("input", render);
+  $("reset").addEventListener("click", reset);
+  showMode(); render();
+}
+if (typeof document !== "undefined") init();
 </script></body></html>

@@ -1,0 +1,51 @@
+#!/bin/sh
+# Offline, keyless judge check. Python 3.10+ standard library only:
+# no network, no keys, no wallet, no chain write, nothing signed.
+#
+#   sh scripts/judge-check.sh
+#
+# Scope, exactly: the three historical evidence files match the digests
+# pinned in PROOF.md, the offline verifier and the captured-history
+# replay run on them, the verifier mutation self-test (20 refused
+# mutations per run) and three synthetic script self-tests pass.
+# A digest identifies a copy; it does not certify a network. This does
+# not build the Rust contracts, compare a fresh build with the deployed
+# WASM, re-check testnet availability, or prove users or demand.
+# README.md, "Run it", separates those routes.
+set -eu
+
+cd "$(dirname -- "$0")/.."
+PYTHONDONTWRITEBYTECODE=1
+export PYTHONDONTWRITEBYTECODE
+
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else "Python 3.10+ required")'
+python3 --version
+
+python3 - <<'PY'
+import hashlib
+import pathlib
+import sys
+
+pinned = {
+    "evidence/2026-12-16/manifest.json":
+        "9564836a5b085464335877a16b516b138e7ebbc65d4a370d3872427bec520d15",
+    "evidence/2026-12-16/client-journey.json":
+        "c3374678d3cc4f542ff9fc61ad596f9efed647de02fdb59fa33982859ce614f4",
+    "evidence/2026-12-16/client-manifest.json":
+        "08657d3e3053694e0994cb5f4960a77a2fdd5ad84571ddd2103f3f593c7ac527",
+}
+for name, want in pinned.items():
+    got = hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest()
+    if got != want:
+        sys.exit(f"digest mismatch: {name} is {got}, pinned {want}")
+    print(f"digest ok: {name} {got}")
+PY
+
+python3 scripts/verify-journey.py
+python3 scripts/verify-journey.py --self-test
+python3 scripts/replay.py
+python3 scripts/ledger-ms-audit.py --self-test
+python3 scripts/muxed-w.py --self-test
+python3 scripts/live-reference-check.py --self-test
+
+echo "judge-check ok: offline evidence and script self-tests only; no build, no network, no keys"
