@@ -128,9 +128,10 @@ not proven, unbounded records on a live chain first.
   muxed M path has no test or chain proof yet.
 - A reproducible dual-authorisation client (`client/journey.py`), a
   keyless replay and known-lot viewer (`scripts/replay.py`), an offline
-  evidence verifier and a demo keeper now ship, offline-self-tested. The
-  client script itself has not yet been demonstrated by a fresh chain
-  run; the 2026-12-16 journey used the same cure by hand. KaratBid v1
+  evidence verifier and a demo keeper now ship. The client script itself
+  was demonstrated 2026-12-16 in one complete fresh controlled testnet
+  run (TESTNET.md, evidence/2026-12-16/client-journey.json), after
+  earlier failed attempts that are recorded there too. KaratBid v1
   still has no counter getters, so lots cannot be enumerated except by
   trying known ids.
 - Upgrade control is one admin plus the ML-DSA key, with a one-day delay and

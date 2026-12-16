@@ -36,9 +36,8 @@ file refuses a second run in the same directory.
       --price-raw <8-decimal USD per XAUM token> --price-timestamp <unix> \
       --reference-token <C... asset id the mock answers for>
 
-This client is offline-self-tested; it becomes demonstrated only
-after an authorised successful run, which has not happened for this
-script (the 2026-12-16 journey used the same cure by hand, TESTNET.md).
+Demonstrated 2026-12-16 in one complete fresh controlled testnet run
+(TESTNET.md); earlier failed attempts are recorded there too.
 
 Prerequisites: stellar CLI 30.0.1, cargo, Python 3.10+ with
 client/requirements.txt, and `stellar contract build` already run.
@@ -88,6 +87,13 @@ def parse_cli(out):
         if m:
             return m.group(1)
         raise Stop(f"unreadable CLI output: {text[:200]}")
+
+
+def friendbot_request(base, public_key):
+    """Friendbot refuses a bare python-urllib user-agent (HTTP 403,
+    measured 2026-12-16); a named user-agent funds fine."""
+    return urllib.request.Request(f"{base}?addr={public_key}",
+                                  headers={"User-Agent": "KaratBid-journey/1.0"})
 
 
 def check_private_dir(path):
@@ -160,6 +166,10 @@ class Journey:
         from stellar_sdk import Address, InvokeHostFunction, TransactionEnvelope, xdr
         from stellar_sdk.auth import authorize_entry
         env = TransactionEnvelope.from_xdr(envelope_xdr.strip(), self.cfg.network_passphrase)
+        if any(isinstance(op, InvokeHostFunction) for op in env.transaction.operations):
+            # CLI --build-only can leave Soroban data unprepared (asset deploy
+            # refused txMALFORMED, measured 2026-12-16); simulate/prepare here.
+            env = self.server.prepare_transaction(env)
         valid_until = self.server.get_latest_ledger().sequence + 200
         by_public = {k.public_key: k for k in self.keys.values()}
         for op in env.transaction.operations:
@@ -183,7 +193,8 @@ class Journey:
         sent = self.server.send_transaction(env)
         status = str(getattr(sent.status, "value", sent.status))
         if status == "ERROR":
-            raise Stop(f"{label}: submission refused, known outcome, nothing included")
+            raise Stop(f"{label}: submission refused, known outcome, nothing included: "
+                         f"{getattr(sent, 'error_result_xdr', None) or sent}")
         if status not in ("PENDING", "DUPLICATE"):
             raise Stop(f"{label}: submission status {status}; stopping, not retrying")
         got = wait_outcome(self.server, sent.hash)
@@ -224,11 +235,18 @@ class Journey:
             json.dump({n: k.secret for n, k in self.keys.items()}, f)
         self.record["accounts"] = {n: k.public_key for n, k in self.keys.items()}
         for name, k in self.keys.items():
-            with urllib.request.urlopen(
-                    f"{self.cfg.friendbot}?addr={k.public_key}", timeout=60) as r:
+            with urllib.request.urlopen(friendbot_request(
+                    self.cfg.friendbot, k.public_key), timeout=60) as r:
                 body = json.load(r)
             self.record["transactions"][f"friendbot-{name}"] = {"hash": body["hash"]}
             print(f"friendbot-{name}: {body['hash']}")
+            for _ in range(30):   # RPC may lag Friendbot; sequence must be real
+                try:
+                    self.server.load_account(k.public_key); break
+                except Exception:
+                    time.sleep(2)
+            else:
+                raise Stop(f"friendbot-{name} funded but account unreadable; stopping")
 
     def signer(self, *args):
         return run(["cargo", "run", "-q", "--manifest-path",
@@ -243,7 +261,8 @@ class Journey:
         salt = secrets.token_hex(32)
         contract = parse_cli(run([cfg.stellar, "contract", "id", "wasm", "--salt", salt,
                                   *cli_args(cfg, public)]).stdout)
-        self.build([cfg.stellar, "contract", "deploy", "--wasm-hash", digest,
+        self.build([cfg.stellar, "contract", "deploy", "--wasm", str(wasm),  # CLI 30.0.1 --build-only refuses --wasm-hash (measured)
+                    
                     "--salt", salt, "--optimize=false", *cli_args(cfg, public),
                     "--build-only", *(["--", *ctor_args] if ctor_args else [])],
                    source, f"{label}-deploy")
@@ -426,6 +445,8 @@ def self_test():
         sdk = "stellar-sdk event shapes checked"
     except ImportError:
         sdk = "stellar-sdk not installed; event shape not checked here"
+    req = friendbot_request("https://friendbot.example", "G" + "A" * 55)
+    assert req.get_header("User-agent") == "KaratBid-journey/1.0"
     assert len(STEPS) == 10
     print(f"self-test ok: arithmetic, CLI shapes, private dir, unknown-outcome stop; {sdk}")
 

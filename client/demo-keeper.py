@@ -87,6 +87,11 @@ def main():
     if abs(time.time() - cfg.price_timestamp) > 43_200:
         raise Stop("the supplied price is already outside the 43200-second age bound")
 
+    if not (cfg.private / "keys.json").exists():
+        raise Stop("no keys.json in this private directory: the keeper works on a "
+                   "client/journey.py run directory; a hand-run demo with another "
+                   "key shape needs its operator to supply that shape, and this "
+                   "script never converts or reads other secret files")
     from stellar_sdk import Keypair
     from stellar_sdk.soroban_rpc import EventFilter
     j = Journey(cfg)

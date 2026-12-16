@@ -195,3 +195,27 @@ run (the W lot plus withdraw covers the payout path; the plain default
 is covered in tests). No users, volume, escrow or custody by KaratBid,
 assay, insurance, shipping, or commercial compliance is claimed. The
 reference is the USD price of one XAUM token, never spot melt.
+
+## Client-script run, 2026-12-16
+
+`client/journey.py` itself completed one fresh controlled testnet journey
+2026-12-16T22:31:29-22:33:44Z, 27 transactions, same dated labelled-mock
+price 367369500000 @1797451430, TESTDOLLAR only, no mainnet write.
+KaratBid `CAQ3BIKZ5QO4O5MRCO4XW5ME56T2T6G4WEMY7SYOYA2P5RWIAORJHCAA`,
+mock `CCUIXL2DVPZBDKNIKO2GDVJYPAP6ZSIYHQ6IKAXK2T23YXA56YP6UVSM`,
+payout `CAC6ULJZLCIFKVEWJC4GXPODFVYWJ6KTR5BRXELZ2NLGLBZXYT2563PM`,
+TESTDOLLAR `CCZWUEKRU5SYO5F4PRNS645QAU2F7YT2MALZFGYLF75F37E6U4ZOMXPO`.
+Lot 1 reference 88584027686, best offer 2, net 80997305471, settle
+`a39befd28090682fcc89eb1b26ecb640956716fe6262651fe92a2b0f842ea48a`
+ledger 6287350, RPC to_muxed_id 1, final seller 80997305471 and payout,
+KaratBid and buyer 0; ML-DSA proposal made and cancelled, never executed;
+duplicate settle refused in simulation. Full public record:
+`evidence/2026-12-16/client-journey.json`.
+
+Failed attempts kept honest: Friendbot 403 on a bare urllib user-agent;
+asset deploy txMALFORMED before SDK prepare; CLI 30.0.1 --build-only
+refusing --wasm-hash; one run cut by an operator time bound after accept
+had landed (read back on chain, left incomplete). Each fix is in the
+script with its measured reason. The keeper works on client-created
+private directories (keys.json); the hand-run demo's other key shape is
+refused plainly, never converted.
