@@ -20,7 +20,8 @@ s = open(path).read()
 
 def sub(old, new, count=1):
     global s
-    assert s.count(old) == count, (variant, s.count(old), old[:80])
+    if s.count(old) != count:
+        sys.exit(f"{variant}: anchor count {s.count(old)} != {count}: {old[:80]!r}")
     s = s.replace(old, new)
 
 
@@ -30,7 +31,8 @@ if variant == "added":
     sub("    pub cancelled: bool,\n", "    pub cancelled: bool,\n    pub cancelled_at: u64,\n")
     sub("            cancelled: false,\n", "            cancelled: false,\n            cancelled_at: 0,\n")
 elif variant == "renamed":
-    assert s.count("cancelled") >= 5
+    if s.count("cancelled") < 5:
+        sys.exit("renamed: cancelled anchor drifted")
     s = s.replace("cancelled", "withdrawn")
 elif variant == "retyped":
     sub("pub struct Batch {\n    pub karat: u32,\n", "pub struct Batch {\n    pub karat: u64,\n")

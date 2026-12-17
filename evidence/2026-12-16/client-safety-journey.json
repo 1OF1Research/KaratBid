@@ -1,0 +1,276 @@
+{
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "status": "complete",
+  "transactions": {
+    "friendbot-admin": {
+      "hash": "2bcf8604a97cf44977c5bc0509040206a2766b7fbc55ba7da3774783ca10075c"
+    },
+    "friendbot-seller": {
+      "hash": "62643aef72435511f1adaebbc40976eee6212a100e98035462cdfca77d19def2"
+    },
+    "friendbot-refiner_a": {
+      "hash": "0389c7f1c30e43e65500f92b3f14eca031b532b0c513e2edcc05ac565c97f20d"
+    },
+    "friendbot-refiner_b": {
+      "hash": "d2d71548e345396ca3257585ef98f55ec7f1b518b3bd29bf529f166efea19a76"
+    },
+    "testdollar-sac-deploy": {
+      "hash": "a925f65df7de73242a9b07ffdee2897687bb94f1b2d9fb869187b98349cb634d",
+      "ledger": 6288036,
+      "ledger_close_unix": 1797463834
+    },
+    "mock-wasm-upload": {
+      "hash": "aa195d207bf416f555a6d85ed282ca461970601de26c192cee086e58b8a5bb20",
+      "ledger": 6288037,
+      "ledger_close_unix": 1797463839
+    },
+    "mock-deploy": {
+      "hash": "8f4775d6723d3d0b851564375754f13d04a840fc763ff483af298ad71cfff0ad",
+      "ledger": 6288038,
+      "ledger_close_unix": 1797463844
+    },
+    "mock-init": {
+      "hash": "636af99d294828d37c5da2dc43850cca99821f7fdd27e8e8ed77e38c2a5bc677",
+      "ledger": 6288041,
+      "ledger_close_unix": 1797463859
+    },
+    "payout-wasm-upload": {
+      "hash": "53f4982ea77472a6879039da6afa0ca60ae30ed8400ec4c0083f0f59b0d7e369",
+      "ledger": 6288042,
+      "ledger_close_unix": 1797463864
+    },
+    "payout-deploy": {
+      "hash": "f7f81331cbfa822eef892f316045373b4726dda10d8c6ffb3582721b4739cd6d",
+      "ledger": 6288043,
+      "ledger_close_unix": 1797463869
+    },
+    "payout-init": {
+      "hash": "06eb2f99d154de5b3898a2084ba658d6788d7cd536aa31e65e48ddbcb6f6a847",
+      "ledger": 6288044,
+      "ledger_close_unix": 1797463874
+    },
+    "karatbid-wasm-upload": {
+      "hash": "5331dcd8af15ab096ecd1d7e346999e0eb8b969e7ce359ecad0ef2b82c863054",
+      "ledger": 6288045,
+      "ledger_close_unix": 1797463879
+    },
+    "karatbid-deploy": {
+      "hash": "d0964d10e85543684030a7b9e2166996d03f4dbdb3b74e8630aad7246a96cf5e",
+      "ledger": 6288046,
+      "ledger_close_unix": 1797463884
+    },
+    "karatbid-init": {
+      "hash": "1d3eb27a756434ba0ae6f0d4269cbfde671ea1eae100b363e95677ce8a865b14",
+      "ledger": 6288047,
+      "ledger_close_unix": 1797463889
+    },
+    "mock-set-price": {
+      "hash": "a97707463b5ffbf484afb4d41f401a7bb7de1c22869faf44d11230e6890114df",
+      "ledger": 6288048,
+      "ledger_close_unix": 1797463894
+    },
+    "trust-seller": {
+      "hash": "61cda853f594dea9432b1713fd4d66d330cd25136ed707be535db23268dc3efa",
+      "ledger": 6288049,
+      "ledger_close_unix": 1797463899
+    },
+    "trust-refiner_a": {
+      "hash": "564105f65b6d7795777aca830d2f69efc62fe7e57da138bb3d5a6dd2d8e8b88e",
+      "ledger": 6288050,
+      "ledger_close_unix": 1797463904
+    },
+    "trust-refiner_b": {
+      "hash": "67c7e338b2abb15bb5417109fdb7394327e5e2f3bd29def9a8ad4c6f40def0b3",
+      "ledger": 6288051,
+      "ledger_close_unix": 1797463909
+    },
+    "create-lot-w": {
+      "hash": "5ffd9be9a15f0d0e9ff8309d1f3023186836511338ca0c48833707304c8759c3",
+      "ledger": 6288052,
+      "ledger_close_unix": 1797463914
+    },
+    "offer-a": {
+      "hash": "c4ab4450742cab5f9c70ee9ee699c3fa4d98e4e0aa7d9b1423dbe8da80526a5d",
+      "ledger": 6288053,
+      "ledger_close_unix": 1797463919
+    },
+    "offer-b": {
+      "hash": "73da06ebd719c44e24a5de31e3392deab89de9c6adfc3ebd15f02e9b6f9b5747",
+      "ledger": 6288054,
+      "ledger_close_unix": 1797463924
+    },
+    "mint-testdollar-b": {
+      "hash": "352891b8e88d838a0c79e9167cb070d77d38a96045b3fbb7c3f0853b11330fca",
+      "ledger": 6288055,
+      "ledger_close_unix": 1797463929
+    },
+    "accept": {
+      "hash": "dc1ae86af90e9defb5c80dec0c18107241d2b29c2ecad6cbcf42918fda62f1e4",
+      "ledger": 6288056,
+      "ledger_close_unix": 1797463934
+    },
+    "settle": {
+      "hash": "b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f",
+      "ledger": 6288063,
+      "ledger_close_unix": 1797463969
+    },
+    "withdraw": {
+      "hash": "3a317185478d093368a78b750a66d2826f52febc33e2e6f49e744874eea8aff5",
+      "ledger": 6288064,
+      "ledger_close_unix": 1797463974
+    },
+    "propose-upgrade-ml-dsa": {
+      "hash": "883b0ff58dab52524a2f41b75d57e919e22eacde55fda756e7b31daf345730a2",
+      "ledger": 6288066,
+      "ledger_close_unix": 1797463984
+    },
+    "cancel-upgrade": {
+      "hash": "b24d49facc339a9ae2463ba9a9f98a6c437f0919ab76d44b8c759cf407c91c8b",
+      "ledger": 6288067,
+      "ledger_close_unix": 1797463989
+    }
+  },
+  "bounds": "testnet, controlled accounts, labelled mock from a dated source record, TESTDOLLAR has no value, upgrade never executed",
+  "source_record": {
+    "what": "dated unsigned read-only mainnet reference read; simulation only, no signing, no funds; USD per XAUM token at 8 decimals, never spot melt; never re-dated",
+    "oracle_id": "CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF",
+    "reference_token": "CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO",
+    "base": "USD",
+    "decimals": 8,
+    "resolution_secs": 43200,
+    "price_raw": 370129300000,
+    "price_timestamp": 1797463480,
+    "read_at_unix": 1797463803,
+    "read_at_utc": "2026-12-16T23:30:03Z",
+    "rpc_url": "https://mainnet.sorobanrpc.com",
+    "network_passphrase": "Public Global Stellar Network ; September 2015",
+    "simulation_source_account": "GDSI66CRRFIMS5BDYMY4YQ42FKJZF5XSNOFFT7BBCQPT3NSQHPRPHASK",
+    "simulation_source_bound": "any public mainnet account, simulation shape only; not a contact or counterparty",
+    "raw_cli_output": {
+      "base": "{\"Other\":\"USD\"}",
+      "decimals": "8",
+      "resolution": "43200",
+      "lastprice": "\u274c error: cannot print result Map(Some(ScMap(VecM([ScMapEntry { key: Symbol(ScSymbol(StringM(price))), val: I128(Int128Parts { hi: 0, lo: 370129300000 }) }, ScMapEntry { key: Symbol(ScSymbol(StringM(timestamp))), val: U64(1797463480) }])))): Missing Entry Sep40PriceData",
+      "lastprice_returncode": 1
+    }
+  },
+  "preflight_ledger": 6288029,
+  "preflight_ledger_time": 1797463799,
+  "accounts": {
+    "admin": "GBAFMRUX4OCMIRDFI4KD6OJMEDA7ZANZGESOLMVEUVYOROKC2WEXBD7V",
+    "seller": "GDNJU2DLQRNVZKENKP57ICQADJL6GB4UMXNER2P3X5ZEVXTFBAVGIME4",
+    "refiner_a": "GDL3MDIX7YHONBTNDTG7NZXEUKWTEGROADMAHYU6ME7RC4LJ64MP2HKT",
+    "refiner_b": "GALHFH3SFM3JCIO5KCKIKCS5KMF5DFBAF5Y7P2XI2MTZRBRPE2UIJNRB"
+  },
+  "wasm": {
+    "mock": "272b115c110f70abfed70b1f2b994b8386dd89f27663b04c56dfcfa259e8a65f",
+    "payout": "4944d0e6b39a97d6ddbbbfc4484026509e8d6688b55ff117b319d015c6a28fd5",
+    "karatbid": "9351e4b05307d1d57e187a0fed8cfa3df00c9fe88870f0df662993a07044462a"
+  },
+  "contracts": {
+    "karatbid": "CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW",
+    "labelled_mock": "CCLUWDJCANHZOQ6NIL4VNBOAVZBQW3ES2NW6EQVSGHJBSG4Z4EOWHKZR",
+    "payout_account": "CDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W3K6H",
+    "testdollar": "CCPUNXQM26RJGVR2CTX5WUSIYHB53OL3YB2Q56VW2UNSAYPRM65343KH",
+    "reference_token_id_only": "CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO"
+  },
+  "config_read_back": {
+    "admin": "GBAFMRUX4OCMIRDFI4KD6OJMEDA7ZANZGESOLMVEUVYOROKC2WEXBD7V",
+    "oracle": "CCLUWDJCANHZOQ6NIL4VNBOAVZBQW3ES2NW6EQVSGHJBSG4Z4EOWHKZR",
+    "reference_token": "CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO",
+    "settlement_token": "CCPUNXQM26RJGVR2CTX5WUSIYHB53OL3YB2Q56VW2UNSAYPRM65343KH",
+    "max_age_secs": 43200
+  },
+  "upgrade_pq_key_sha256": "3b034b9655c9302115a28e6b60b24924a51e30d498beb30f736cf66723350870",
+  "lot_id": 1,
+  "w_payout": "WDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W2AAAAAAAAAAAAHT4O",
+  "reference": 89249499914,
+  "offers": {
+    "refiner_a": 1,
+    "refiner_b": 2
+  },
+  "best_offer": 2,
+  "net": 81609539920,
+  "nets": {
+    "refiner_a": 79787024918,
+    "refiner_b": 81609539920
+  },
+  "balances_before_mint": {
+    "refiner_a": 0,
+    "refiner_b": 0,
+    "seller": 0,
+    "payout": 0,
+    "karatbid": 0
+  },
+  "balances_after_settle": {
+    "refiner_a": 0,
+    "refiner_b": 0,
+    "seller": 0,
+    "payout": 81609539920,
+    "karatbid": 0
+  },
+  "balances": {
+    "refiner_a": 0,
+    "refiner_b": 0,
+    "seller": 81609539920,
+    "payout": 0,
+    "karatbid": 0
+  },
+  "pending_upgrade_seen": {
+    "eta": 1797550384,
+    "wasm_hash": "9351e4b05307d1d57e187a0fed8cfa3df00c9fe88870f0df662993a07044462a"
+  },
+  "upgrade_nonce_after_cancel": 1,
+  "pending_after_cancel": null,
+  "to_muxed_id": 1,
+  "settle_event": {
+    "topics": [
+      "transfer",
+      "GALHFH3SFM3JCIO5KCKIKCS5KMF5DFBAF5Y7P2XI2MTZRBRPE2UIJNRB",
+      "CDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W3K6H",
+      "TESTDOLLAR:GBAFMRUX4OCMIRDFI4KD6OJMEDA7ZANZGESOLMVEUVYOROKC2WEXBD7V"
+    ],
+    "value": {
+      "amount": 81609539920,
+      "to_muxed_id": 1
+    },
+    "ledger": 6288063,
+    "id": "0027007024940212224-0000000000"
+  },
+  "duplicate_settle": "Error(Contract, #28) in live-state simulation; a simulation, not an included transaction",
+  "lot_read_back": {
+    "batches": [
+      {
+        "accepted_offer": 2,
+        "gross_mg": 100000,
+        "karat": 18,
+        "reference": "89249499914",
+        "status": "Sold"
+      }
+    ],
+    "cancelled": false,
+    "created_at": 1797463914,
+    "expires_at": 1797550314,
+    "payout": "CDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W3K6H",
+    "payout_id": 1,
+    "payout_strkey": "WDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W2AAAAAAAAAAAAHT4O",
+    "seller": "GDNJU2DLQRNVZKENKP57ICQADJL6GB4UMXNER2P3X5ZEVXTFBAVGIME4",
+    "snapshot_price_raw": "370129300000",
+    "snapshot_timestamp": 1797463480
+  },
+  "offer_b_read_back": {
+    "assay": "0",
+    "batch_index": 0,
+    "buyer": "GALHFH3SFM3JCIO5KCKIKCS5KMF5DFBAF5Y7P2XI2MTZRBRPE2UIJNRB",
+    "expires_at": 1797550314,
+    "handling": "0",
+    "lot_id": 1,
+    "net": "81609539920",
+    "payout_bps": 9200,
+    "refining": "500000000",
+    "status": "Settled"
+  },
+  "ms_audit": "ledger=6288031 protocol=30 arm=3 close_s=1797463809 close_ms=1797463809439 closed_at=2026-12-16T23:30:09Z tx=2bcf8604a97cf44977c5bc0509040206a2766b7fbc55ba7da3774783ca10075c\nledger=6288033 protocol=30 arm=3 close_s=1797463819 close_ms=1797463819440 closed_at=2026-12-16T23:30:19Z tx=62643aef72435511f1adaebbc40976eee6212a100e98035462cdfca77d19def2 gap_ms=10001\nledger=6288034 protocol=30 arm=3 close_s=1797463824 close_ms=1797463824440 closed_at=2026-12-16T23:30:24Z tx=0389c7f1c30e43e65500f92b3f14eca031b532b0c513e2edcc05ac565c97f20d gap_ms=5000\nledger=6288035 protocol=30 arm=3 close_s=1797463829 close_ms=1797463829440 closed_at=2026-12-16T23:30:29Z tx=d2d71548e345396ca3257585ef98f55ec7f1b518b3bd29bf529f166efea19a76 gap_ms=5000\nledger=6288036 protocol=30 arm=3 close_s=1797463834 close_ms=1797463834440 closed_at=2026-12-16T23:30:34Z tx=a925f65df7de73242a9b07ffdee2897687bb94f1b2d9fb869187b98349cb634d gap_ms=5000\nledger=6288037 protocol=30 arm=3 close_s=1797463839 close_ms=1797463839440 closed_at=2026-12-16T23:30:39Z tx=aa195d207bf416f555a6d85ed282ca461970601de26c192cee086e58b8a5bb20 gap_ms=5000\nledger=6288038 protocol=30 arm=3 close_s=1797463844 close_ms=1797463844440 closed_at=2026-12-16T23:30:44Z tx=8f4775d6723d3d0b851564375754f13d04a840fc763ff483af298ad71cfff0ad gap_ms=5000\nledger=6288041 protocol=30 arm=3 close_s=1797463859 close_ms=1797463859440 closed_at=2026-12-16T23:30:59Z tx=636af99d294828d37c5da2dc43850cca99821f7fdd27e8e8ed77e38c2a5bc677 gap_ms=15000\nledger=6288042 protocol=30 arm=3 close_s=1797463864 close_ms=1797463864440 closed_at=2026-12-16T23:31:04Z tx=53f4982ea77472a6879039da6afa0ca60ae30ed8400ec4c0083f0f59b0d7e369 gap_ms=5000\nledger=6288043 protocol=30 arm=3 close_s=1797463869 close_ms=1797463869440 closed_at=2026-12-16T23:31:09Z tx=f7f81331cbfa822eef892f316045373b4726dda10d8c6ffb3582721b4739cd6d gap_ms=5000\nledger=6288044 protocol=30 arm=3 close_s=1797463874 close_ms=1797463874440 closed_at=2026-12-16T23:31:14Z tx=06eb2f99d154de5b3898a2084ba658d6788d7cd536aa31e65e48ddbcb6f6a847 gap_ms=5000\nledger=6288045 protocol=30 arm=3 close_s=1797463879 close_ms=1797463879440 closed_at=2026-12-16T23:31:19Z tx=5331dcd8af15ab096ecd1d7e346999e0eb8b969e7ce359ecad0ef2b82c863054 gap_ms=5000\nledger=6288046 protocol=30 arm=3 close_s=1797463884 close_ms=1797463884440 closed_at=2026-12-16T23:31:24Z tx=d0964d10e85543684030a7b9e2166996d03f4dbdb3b74e8630aad7246a96cf5e gap_ms=5000\nledger=6288047 protocol=30 arm=3 close_s=1797463889 close_ms=1797463889440 closed_at=2026-12-16T23:31:29Z tx=1d3eb27a756434ba0ae6f0d4269cbfde671ea1eae100b363e95677ce8a865b14 gap_ms=5000\nledger=6288048 protocol=30 arm=3 close_s=1797463894 close_ms=1797463894440 closed_at=2026-12-16T23:31:34Z tx=a97707463b5ffbf484afb4d41f401a7bb7de1c22869faf44d11230e6890114df gap_ms=5000\nledger=6288049 protocol=30 arm=3 close_s=1797463899 close_ms=1797463899440 closed_at=2026-12-16T23:31:39Z tx=61cda853f594dea9432b1713fd4d66d330cd25136ed707be535db23268dc3efa gap_ms=5000\nledger=6288050 protocol=30 arm=3 close_s=1797463904 close_ms=1797463904440 closed_at=2026-12-16T23:31:44Z tx=564105f65b6d7795777aca830d2f69efc62fe7e57da138bb3d5a6dd2d8e8b88e gap_ms=5000\nledger=6288051 protocol=30 arm=3 close_s=1797463909 close_ms=1797463909440 closed_at=2026-12-16T23:31:49Z tx=67c7e338b2abb15bb5417109fdb7394327e5e2f3bd29def9a8ad4c6f40def0b3 gap_ms=5000\nledger=6288052 protocol=30 arm=3 close_s=1797463914 close_ms=1797463914440 closed_at=2026-12-16T23:31:54Z tx=5ffd9be9a15f0d0e9ff8309d1f3023186836511338ca0c48833707304c8759c3 gap_ms=5000\nledger=6288053 protocol=30 arm=3 close_s=1797463919 close_ms=1797463919440 closed_at=2026-12-16T23:31:59Z tx=c4ab4450742cab5f9c70ee9ee699c3fa4d98e4e0aa7d9b1423dbe8da80526a5d gap_ms=5000\nledger=6288054 protocol=30 arm=3 close_s=1797463924 close_ms=1797463924440 closed_at=2026-12-16T23:32:04Z tx=73da06ebd719c44e24a5de31e3392deab89de9c6adfc3ebd15f02e9b6f9b5747 gap_ms=5000\nledger=6288055 protocol=30 arm=3 close_s=1797463929 close_ms=1797463929440 closed_at=2026-12-16T23:32:09Z tx=352891b8e88d838a0c79e9167cb070d77d38a96045b3fbb7c3f0853b11330fca gap_ms=5000\nledger=6288056 protocol=30 arm=3 close_s=1797463934 close_ms=1797463934440 closed_at=2026-12-16T23:32:14Z tx=dc1ae86af90e9defb5c80dec0c18107241d2b29c2ecad6cbcf42918fda62f1e4 gap_ms=5000\nledger=6288063 protocol=30 arm=3 close_s=1797463969 close_ms=1797463969440 closed_at=2026-12-16T23:32:49Z tx=b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f gap_ms=35000\nledger=6288064 protocol=30 arm=3 close_s=1797463974 close_ms=1797463974440 closed_at=2026-12-16T23:32:54Z tx=3a317185478d093368a78b750a66d2826f52febc33e2e6f49e744874eea8aff5 gap_ms=5000\nledger=6288066 protocol=30 arm=3 close_s=1797463984 close_ms=1797463984440 closed_at=2026-12-16T23:33:04Z tx=883b0ff58dab52524a2f41b75d57e919e22eacde55fda756e7b31daf345730a2 gap_ms=10000\nledger=6288067 protocol=30 arm=3 close_s=1797463989 close_ms=1797463989440 closed_at=2026-12-16T23:33:09Z tx=b24d49facc339a9ae2463ba9a9f98a6c437f0919ab76d44b8c759cf407c91c8b gap_ms=5000\n",
+  "completed_at_utc": "2026-12-16T23:33:20Z"
+}

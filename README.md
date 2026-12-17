@@ -24,16 +24,20 @@ python3 scripts/verify-journey.py
 python3 scripts/replay.py
 ```
 
-Expected values: 27 transactions in each of the two captures; reference
+Expected values: 27 transactions in each of runs 1 and 2; reference
 88584027686 (8,858.4027686 TESTDOLLAR); offer A quoted net 79154826301
 (7,915.4826301), offer B 80997305471 (8,099.7305471), B higher by
 1842479170 (184.2479170) after the three stated deductions; W transfer
 event `to_muxed_id` 1 for 80997305471; KaratBid balance 0. The matching
 proof, with every id, hash and bound, is [PROOF.md](PROOF.md).
-`sh scripts/judge-check.sh` adds the three pinned evidence digests,
+`sh scripts/judge-check.sh` adds the five pinned evidence digests,
 the verifier mutation self-test and three synthetic script self-tests.
+The verifier and replay cover the first two runs only; the later
+client-safety journey and keeper pass are digest-pinned there, with no
+raw-receipt manifest claimed for them (`scripts/verify-journey.py`
+still names only the two earlier runs and their price).
 A digest identifies a copy; it does not certify a network, build the
-contracts, or prove availability now. The verifier strictly decodes both runs' envelopes, results and
+contracts, or prove availability now. The verifier strictly decodes runs 1 and 2's envelopes, results and
 headers, recomputes hashes, checks source and authorisation
 signatures, derives the nets from signed arguments, and binds the
 unique W event, effects, reads and balances together; 20 mutations
@@ -46,16 +50,19 @@ or mock-seed provenance.
 
 ## Evidence index
 
-Both runs are $0 Stellar testnet demonstrations with fresh controlled
-accounts, a labelled mock and valueless TESTDOLLAR — two controlled
-batches, zero market activity, no users. PROOF.md keeps them apart;
-TESTNET.md is the full account.
+Every run is a $0 Stellar testnet demonstration with fresh controlled
+accounts, a labelled mock and valueless TESTDOLLAR — controlled
+batches only, zero market activity, no users, pilot or customer
+contact. Video is optional for this event and none was made.
+PROOF.md keeps the runs apart; TESTNET.md is the full account.
 
 | Record | What it is | Settle |
 |---|---|---|
 | `evidence/2026-12-16/manifest.json` | Run 1, original controlled capture: raw envelopes, results, metadata, headers, event, effects, state and lifetimes. KaratBid `CB2UDVFQBCGRDZFCM2MRYEGOHLRGEYQYRD6BVBON46X4MLIFUYR2AB2U` | `f646b05883c4cdd63322e0c65eb7f27e23ae83d59dd85cad70202f7d0e40e096`, ledger 6286291 |
 | `evidence/2026-12-16/client-manifest.json` (+ `client-journey.json` summary) | Run 2, client-script repeat, now with raw receipts for all 27 transactions (envelopes, results, metadata, headers, event, effects, state, lifetimes), collected read-only 2026-12-16; the named 28th step, duplicate_settle, was a live-state simulation refusal, not an included transaction. The earlier client summary stays beside it. KaratBid `CAQ3BIKZ5QO4O5MRCO4XW5ME56T2T6G4WEMY7SYOYA2P5RWIAORJHCAA` | `a39befd28090682fcc89eb1b26ecb640956716fe6262651fe92a2b0f842ea48a`, ledger 6287350 |
-| Failures, in TESTNET.md | Outside the success count: a `TxBadAuthExtra` settle rejected at submission, a Friendbot 403, an unprepared asset transaction, a CLI deploy incompatibility, and a run stopped by an operator time bound after acceptance — superseded only for completion, outcome and cause kept. Refusals were live-state simulations, not included transactions | — |
+| `evidence/2026-12-16/client-safety-journey.json` | Run 3, the demonstrated shipped safety client, 2026-12-16T23:30:03-23:33:20Z: 27 transactions, fresh dated source record (3701.293 USD per XAUM token @1797463480), reference 89249499914, nets A 79787024918 and B 81609539920, exact W event, balances and read-backs in the record (15,172 bytes, SHA-256 `f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d`). No raw-receipt manifest is claimed for this run. KaratBid `CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW` | `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`, ledger 6288063 |
+| `evidence/2026-12-16/keeper-pass.json` | One successful keeper pass on run 3, 2026-12-16T23:33:38-23:34:45Z: matching settle event verified, 11 entries extended to 400000 ledgers, mock re-seeded from a fresh dated read of the same reading, state read back (7,988 bytes, SHA-256 `6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb`). One dated pass, not an uptime promise; extension is not restoration | — |
+| Failures, in TESTNET.md | Outside the success count: a `TxBadAuthExtra` settle rejected at submission, a Friendbot 403, an unprepared asset transaction, a CLI deploy incompatibility, a run stopped by an operator time bound after acceptance — superseded only for completion, outcome and cause kept — a first safety attempt stopped by its own new event check after 25 transactions, and a second complete 27-transaction safety attempt whose keeper pass then stopped at the first TTL extension, after which the client was demonstrated once more rather than carried on the earlier bytes. Refusals were live-state simulations, not included transactions | — |
 
 ## What is new here, and what is not
 
@@ -75,14 +82,29 @@ minimums or unknown fees cannot fairly be put on that leaderboard
 (MARKET.md). No demand, willingness to pay, time saved, trust gained
 or pilot is claimed.
 
+The underlying activity is real and large, which is a different claim
+from demand for KaratBid. The World Gold Council reports 1,404.3
+tonnes of recycled gold in 2025 (28.07% of its total supply figure by
+our division; that definition excludes manufacturing process scrap and
+trade-ins, so it is context, not addressable volume), and dated
+consumer records show identical items drawing very different offers
+(Consumers Union 2009; NYC 2011 — not current spreads). Checked
+2026-12-16, the trade refiners checked mostly publish no comparable
+schedule: login-gated fees, "up to" percentages on undefined or
+own-assessment bases, minimums, and price set at settlement or assay
+date. MARKET.md carries the full dated case, competitors, a testable
+first-user path, and what remains unproved. No users, pilot, customer
+quotes, savings or refiner appetite for Stellar payment is claimed.
+
 ## The benchmark, named exactly
 
 The reference is the **USD price of one XAUM token** from a SEP-40 oracle
 (RedStone on Stellar mainnet: `base()` = USD, `decimals()` = 8, verified by
 unsigned simulation on 2026-12-14 (3677.605 USD per token at that read)).
 That base and scale check is a separate observation from the one dated
-price each recorded lot used (3673.695 at 2026-12-16T20:03:50Z,
-TESTNET.md); the two are never blended. It is a per-token
+price each recorded lot used (3673.695 at 2026-12-16T20:03:50Z for
+runs 1 and 2; 3701.293 at 2026-12-16T23:24:40Z for run 3, TESTNET.md);
+the observations are never blended. It is a per-token
 reference, **never spot melt** — a token can carry a premium or discount to
 the metal in it, and KaratBid makes no spot claim. The issuer defines one
 token as one troy ounce of 99.99% LBMA gold, and the contract's stated
@@ -126,7 +148,7 @@ phrase everywhere is quoted net after three stated deductions.
    no-show cannot lock a seller's gold.
 
 Offers are capped at 64 live unexpired per batch, in per-batch lists, so
-in local bounded tests spam does not make ranking uncallable or lock a sibling batch (settling 16 batches in one call exceeded the SDK default local budget in authorisation on 2026-12-16, so the maximum is not claimed callable; live limits are unmeasured); dead entries
+in local bounded tests spam does not make ranking uncallable or lock a sibling batch (measured 2026-12-16 on the real built WASM: seven batches is the highest `settle_many` size that completes under the untouched SDK default budget, eight and up stop in the SDK test harness authorisation snapshot on its shadow budget, and eight and sixteen are metered unlimited only — a harness bound, so no network transaction size is claimed in either direction, and live limits are unmeasured; ranking a full 64-offer list and the pruning offer that walks it both pass under that same default); dead entries
 are pruned from the list only when it is full (their records stay readable
 by id), while 64 live offers still refuse further offers — named, not hidden —
 and a cancelled, expired, or committed batch reports no winner. Only a
@@ -190,16 +212,20 @@ not proven, unbounded records on a live chain first.
   with no withdraw, or a classic address without the settlement trustline,
   can trap or block funds. The shipped payout account and a checked
   destination are the safe shape; there is no payout update. The classic
-  muxed M path has no test or chain proof yet.
+  muxed M path is tested locally only (missing trustline refused
+  whole, then exact settle with its id); no chain proof for M.
 - A reproducible dual-authorisation client (`client/journey.py`), a
   keyless replay and known-lot viewer (`scripts/replay.py`), an offline
-  evidence verifier and a demo keeper now ship. The client script itself
-  was demonstrated 2026-12-16 in one complete fresh controlled testnet
-  run (TESTNET.md, evidence/2026-12-16/client-manifest.json), after
-  earlier failed attempts that are recorded there too. KaratBid v1
-  still has no counter getters, so lots cannot be enumerated except by
-  trying known ids. No successful keeper execution is evidenced, so no
-  availability, extension or restoration claim rests on it; and any
+  evidence verifier and a demo keeper now ship. The shipped safety
+  client itself was demonstrated 2026-12-16T23:30:03-23:33:20Z in one
+  complete fresh controlled testnet run of 27 transactions (TESTNET.md,
+  evidence/2026-12-16/client-safety-journey.json), after earlier runs
+  and failed attempts that are recorded there too; no raw-receipt
+  manifest is claimed for that run. KaratBid v1 still has no counter
+  getters, so lots cannot be enumerated except by trying known ids.
+  One keeper pass succeeded on that run the same evening (11 entries
+  extended, evidence/2026-12-16/keeper-pass.json) — one dated pass,
+  not continuous uptime, and extension is not restoration; and any
   later change to client behaviour needs a fresh demonstration before
   anyone says the changed client ran.
 - Upgrade control is one admin plus the ML-DSA key, with a one-day delay and
@@ -218,18 +244,21 @@ not proven, unbounded records on a live chain first.
   karat is a fixed set rather than fineness per mille, and deductions are
   fixed amounts. No wallet UI, users or pilot yet. The honest beachhead is
   agreed weight and karat with an in-person or agreed-assay handoff.
-- The testnet demo is dated: the mock price timestamp is
+- The testnet demos are dated. Runs 1 and 2: mock price timestamp
   2026-12-16T20:03:50Z with a 43200-second maximum age. Equality passes:
   at 2026-12-17T08:03:50Z the age is exactly 43200; the earliest stale
   whole second is 2026-12-17T08:03:51Z, subject to ledger close, unless
-  the labelled mock is re-seeded from a fresh dated read. Actual storage
-  lifetimes read 2026-12-16T21:59:23Z put the labelled mock and
+  the labelled mock is re-seeded from a fresh dated read. Run 3's reading
+  is 2026-12-16T23:24:40Z, stale for new lots at the earliest whole
+  second 2026-12-17T11:24:41Z on the same terms; its keeper pass
+  re-seeded the same reading and never re-dated it. Actual storage
+  lifetimes read 2026-12-16T21:59:23Z put run 1's labelled mock and
   TESTDOLLAR instances far sooner than KaratBid (around 2026-12-23 at
   five-second ledgers, earlier if ledgers close faster); TESTNET.md gives
-  the ledger numbers. Lot 1's batch is sold and the lot expires
-  2026-12-17T21:02:34Z; a re-seed cannot reopen it. Testnet event
-  retention is the network's, not ours; the captured evidence manifest
-  is the durable record.
+  the ledger numbers, and run 3's keeper extension beside them. Each
+  run's lot 1 batch is sold; a re-seed cannot reopen it. Testnet event
+  retention is the network's, not ours; the captured evidence is the
+  durable record.
 
 ## Run it
 
@@ -263,14 +292,17 @@ editing the record to match.
 Rust 1.100.0 with `wasm32v1-none` (`rust-toolchain.toml`), Stellar CLI
 30.0.1, Node, and Python 3.10+. The first run needs network to fetch
 locked crates; proof scripts use isolated target directories and can
-take minutes. The client also needs `client/requirements.txt`
-(stellar-sdk 17.0.2) in a virtual environment outside the repository;
-its transitive dependencies are not hash-pinned here, named plainly.
-Self-tests that skip SDK-dependent cases say so in their output, and a
-skipped case is not a passed one.
+take minutes. The client also needs stellar-sdk 17.0.2 in a virtual
+environment outside the repository: `client/requirements.txt` names
+the direct pin, and `client/requirements.lock` carries the exact
+transitive versions with every file hash PyPI publishes for them
+(`pip install --require-hashes -r client/requirements.lock`; the set
+Linux and Python 3.12 resolved on 2026-12-16, named in that file). Self-tests that skip SDK-dependent cases
+say so in their output, and a skipped case is not a passed one.
 
 ```
 cargo test --locked
+cargo test --locked --manifest-path tools/upgrade-signer/Cargo.toml
 python3 client/journey.py --self-test
 python3 client/demo-keeper.py --self-test
 node web/calculator.test.js
@@ -279,32 +311,50 @@ sh upgrade-proof/run.sh
 sh migration-proof/run.sh
 ```
 
-Compare all three release sizes and SHA-256 hashes with the table in
-PROOF.md before trusting a rebuild. A different hash is a different
-artifact and needs its own proof; the recorded journeys stay
-historical. Dated access record: on 2026-12-16 an anonymous cold clone
-at historical commit `2ec177e3ebb0321c2fadcc3ca18307bb6bb8ff2c` ran
-the client self-test and the offline verifier of that day, and an
-earlier clone that day ran `cargo test --locked`. Neither proves an
-empty-cache full build of a later revision, no CI is claimed, and the
-exact revision is pinned at filing. Recovery is ordinary: a failed
-fetch is re-run, a version mismatch is fixed by installing the pinned
-versions above, and no step here needs a key or a wallet.
+Test counts measured 2026-12-16: `cargo test --locked` 45 (KaratBid
+42, payout account 2, labelled mock 1), upgrade signer 5, real-WASM
+upgrade proof 4, migration proof 7. Compare all three release sizes
+and SHA-256 hashes with the table in PROOF.md before trusting a
+rebuild. A different hash is a different artifact and needs its own
+proof; the recorded journeys stay historical. Dated access record: on
+2026-12-16 an anonymous cold clone at historical commit
+`2ec177e3ebb0321c2fadcc3ca18307bb6bb8ff2c` ran the client self-test
+and the offline verifier of that day, and an earlier clone that day
+ran `cargo test --locked`. Later that day a clean empty-cache build of the code tree ran on a
+separate Linux machine (copy without target or caches, fresh Cargo
+home and virtual environment, Rust 1.100.0, Stellar CLI 30.0.1,
+Python 3.12.3, Node 18.19.1): judge check, calculator, client and
+keeper self-tests, 45 locked cargo tests, 5 signer tests, all three
+WASM sizes and hashes exactly the PROOF.md pins, and both proof
+scripts (4 and 7 tests) with the release bytes unchanged after them,
+every step exit 0. That attests the code tree copied that evening,
+not a later revision by itself. A no-cost CI workflow file ships
+at `ci/github-actions.yml` (offline judge check, Node calculator,
+Python self-tests, locked cargo and signer tests, Stellar CLI 30.0.1
+contract build with the three hash pins, both proof scripts); copy it
+to `.github/workflows/ci.yml` to enable it. It sits outside the
+workflow path because the connector integration used to publish this
+tree cannot write workflow files, and CI has never run for this tree:
+no CI run is claimed for it here. The exact
+revision is pinned at filing. Recovery is ordinary: a failed fetch is
+re-run, a version mismatch is fixed by installing the pinned versions
+above, and no step here needs a key or a wallet.
 
 ### 3. Optional unsigned oracle read
 
-Read-only mainnet simulation, no funds and nothing signed. Public ids
-default to the oracle and XAUM identifier verified on the wire
-2026-12-14 and named in `scripts/live-reference.sh`; the caller
-supplies only a public account for the simulation shape. Environment
-variables, names only, no secrets in this repo: `STELLAR_RPC_URL`,
-`STELLAR_NETWORK_PASSPHRASE`, `STELLAR_SOURCE_ACCOUNT`,
-`KARATBID_ORACLE_ID`, `KARATBID_REFERENCE_TOKEN`,
-`KARATBID_MAX_AGE_SECS`.
+Read-only mainnet simulation, no funds and nothing signed. The oracle,
+XAUM identifier, RPC endpoint and public passphrase are pinned inside
+`scripts/live-reference.sh` and take no environment override, so a
+stray variable cannot quietly point the read at another network or
+asset. The only caller input is `STELLAR_SOURCE_ACCOUNT`, any public
+mainnet account for the simulation shape, plus optional
+`KARATBID_MAX_AGE_SECS` (default 43200). It is a bash script, not sh,
+and success prints one dated JSON source record to standard output,
+so redirect it to the file route 4 reads:
 
 ```
 : "${STELLAR_SOURCE_ACCOUNT:?set STELLAR_SOURCE_ACCOUNT to any public mainnet account, simulation shape only}"
-sh scripts/live-reference.sh
+bash scripts/live-reference.sh > "$HOME/karatbid-source-record.json"
 ```
 
 An unsuitable, stale or ambiguous response exits nonzero. A reading is
@@ -315,28 +365,43 @@ never re-dated: its own timestamp travels with it, or it is not used.
 Nothing above needs this. It creates fresh controlled testnet accounts
 and valueless TESTDOLLAR; never supply a real or house wallet, and keep
 the private directory new, empty and outside this tree. Prerequisites
-are route 2 built, the client requirements installed, and a dated
-price from route 3 with its own timestamp. Dry run first:
+are route 2 built to the pinned release digests, the client
+requirements installed, and the dated source record from route 3.
+Dry run first — it is an actual read-only network preflight (pinned
+testnet, protocol, endpoints, identifiers, WASM digests, CLI and the
+source record against ledger time), reported separately from the
+plan, with no keys generated, no Friendbot call and nothing signed:
 
 ```
 KARATBID_PRIVATE_DIR="$HOME/karatbid-private-run"
-python3 client/journey.py --private-dir "$KARATBID_PRIVATE_DIR" --dry-run
+python3 client/journey.py --private-dir "$KARATBID_PRIVATE_DIR" --dry-run --source-record "$HOME/karatbid-source-record.json"
 ```
 
-Only then, with the dated values named by the caller:
+Only then, the same record, never loose price values (the optional
+`--price-raw`, `--price-timestamp` and `--reference-token` flags are
+cross-checks that must agree with the record, nothing more):
 
 ```
-: "${KARATBID_PRICE_RAW:?set KARATBID_PRICE_RAW to the dated 8-decimal USD per XAUM token}"
-: "${KARATBID_PRICE_TIMESTAMP:?set KARATBID_PRICE_TIMESTAMP to that read own unix timestamp}"
-: "${KARATBID_REFERENCE_TOKEN:?set KARATBID_REFERENCE_TOKEN to the contract id the labelled mock answers for}"
 KARATBID_PRIVATE_DIR="$HOME/karatbid-private-run"
-python3 client/journey.py --private-dir "$KARATBID_PRIVATE_DIR" --execute --price-raw "$KARATBID_PRICE_RAW" --price-timestamp "$KARATBID_PRICE_TIMESTAMP" --reference-token "$KARATBID_REFERENCE_TOKEN"
+python3 client/journey.py --private-dir "$KARATBID_PRIVATE_DIR" --execute --source-record "$HOME/karatbid-source-record.json"
+```
+
+The keeper works on that same private directory, dry by default, and
+its write form needs a fresh dated source record of its own
+(re-run route 3 into that file first; an old record is refused, never
+re-dated):
+
+```
+python3 client/demo-keeper.py --private-dir "$KARATBID_PRIVATE_DIR"
+python3 client/demo-keeper.py --private-dir "$KARATBID_PRIVATE_DIR" --execute --source-record "$HOME/karatbid-source-record.json"
 ```
 
 A genuine new price can tie or reverse the recorded ranking; that is a
-result to report, never a timestamp to shop for. An unknown submission
-outcome stops the run for a read-back by exact hash — never a blind
-retry, and never a second run in the same private directory. The client generates its own ML-DSA seed inside that directory; the
+result to report, never a timestamp to shop for, and the client stops
+explained rather than forcing the recorded order. An unknown
+submission outcome stops the run for a read-back by exact hash — never
+a blind retry, and never a second run in the same private directory.
+The client generates its own ML-DSA seed inside that directory; the
 standalone upgrade signer belongs to this route only, with its seed
 outside the tree:
 
@@ -370,7 +435,15 @@ Controlled accounts, a labelled mock price, no users, no escrow or
 custody by KaratBid, no assay or compliance claim; refusals were
 live-state simulations, not included transactions; the optional
 plain-seller lot was not run. TESTNET.md carries every hash and bound.
-No mainnet write is claimed.
+No mainnet write is claimed. The shipped safety client then ran the
+whole journey again fresh on 2026-12-16 (run 3 in the evidence index:
+KaratBid `CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW`,
+settle `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`
+at ledger 6288063, no raw-receipt manifest claimed), and one keeper
+pass on that run extended 11 entries — one dated pass, not uptime.
+Controlled accounts, a labelled mock and TESTDOLLAR throughout; no
+users, pilot or customer contact, and video is optional and none was
+made.
 
 ## Credits and licence
 

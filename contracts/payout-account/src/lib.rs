@@ -89,4 +89,36 @@ mod test {
         assert_eq!(token::Client::new(&env, &sac.address()).balance(&owner), 400);
         assert_eq!(token::Client::new(&env, &sac.address()).balance(&id), 600);
     }
+
+    #[test]
+    fn owner_failures_leave_the_balance_where_it_is() {
+        use soroban_sdk::{testutils::{MockAuth, MockAuthInvoke}, IntoVal};
+        let env = Env::default();
+        env.mock_all_auths();
+        let owner = Address::generate(&env);
+        let stranger = Address::generate(&env);
+        let id = env.register(PayoutAccount, ());
+        let c = PayoutAccountClient::new(&env, &id);
+        let sac = env.register_stellar_asset_contract_v2(Address::generate(&env));
+        // Before init there is no owner to authorise a withdrawal.
+        assert_eq!(c.try_withdraw(&sac.address(), &owner, &1), Err(Ok(Error::NotInitialised)));
+        c.init(&owner);
+        token::StellarAssetClient::new(&env, &sac.address()).mint(&id, &1_000);
+        assert_eq!(c.try_withdraw(&sac.address(), &owner, &-1), Err(Ok(Error::BadAmount)));
+        // A stranger authorising the exact withdrawal is not the owner.
+        let draw = MockAuthInvoke {
+            contract: &id, fn_name: "withdraw",
+            args: (&sac.address(), &stranger, 400i128).into_val(&env), sub_invokes: &[],
+        };
+        env.mock_auths(&[MockAuth { address: &stranger, invoke: &draw }]);
+        assert!(c.try_withdraw(&sac.address(), &stranger, &400).is_err());
+        env.mock_all_auths();
+        // Past the balance fails whole, never a partial payout.
+        assert!(c.try_withdraw(&sac.address(), &owner, &1_001).is_err());
+        assert_eq!(token::Client::new(&env, &sac.address()).balance(&id), 1_000);
+        assert_eq!(token::Client::new(&env, &sac.address()).balance(&stranger), 0);
+        // The owner can still take the exact whole balance.
+        c.withdraw(&sac.address(), &owner, &1_000);
+        assert_eq!(token::Client::new(&env, &sac.address()).balance(&id), 0);
+    }
 }

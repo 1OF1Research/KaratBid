@@ -4,7 +4,13 @@ Protocol 30 carries exactly three CAPs. Sources: SDF's Bell upgrade guide
 (https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide) and
 protocol upgrades page (https://stellar.org/protocol-upgrades), read
 2026-12-16. All three are integrated where they truthfully fit, and all three were
-proved in the 2026-12-16 testnet journey recorded in TESTNET.md.
+proved in the 2026-12-16 testnet journeys recorded in TESTNET.md (the
+table names run 1; the shipped safety client repeated the W settle,
+ML-DSA proposal and cancel, and millisecond audit fresh the same
+evening, settle
+`b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f` at
+ledger 6288063, labelled mock and TESTDOLLAR, controlled accounts, no
+users or pilot, no raw-receipt manifest claimed for that run).
 
 W reconciliation leads, because it is the one a reader can check end to
 end: the settlement transaction pays the seller-designated muxed W
@@ -34,8 +40,10 @@ meanings, it only means two ledgers can sit on the same side of a bound.
 Storage life is the real sensitivity, and the constants must be read
 as a pair. KaratBid and the payout account call
 `extend_ttl(300_000, 400_000)`: the threshold is 300,000 ledgers and
-the target 400,000, so an entry is extended only when its remaining
-life has fallen below the threshold. A write does not always reset the
+the target 400,000. Measured in the contract suite
+(`ttl_threshold_equality_and_just_over`): a write at exactly 300,000
+ledgers remaining extends the entry to 400,000, and a write at 300,001
+does not extend it at all. A write does not always reset the
 lifetime — a write to an entry just over the threshold leaves it just
 over the threshold. The arithmetic, stated at both ends: a full
 400,000 ledgers at 3.024 seconds per ledger covers exactly 14 days,
@@ -44,8 +52,10 @@ days, short of a maximum-length 14-day lot. So the honest bound is the
 near-threshold case, not the full target, and the shortest real
 dependency decides: the labelled mock uses 100,000 / 200,000, and the
 recorded lifetimes in TESTNET.md put the mock and TESTDOLLAR instances
-well before KaratBid. No continuous uptime or restoration is promised,
-and no successful keeper execution is evidenced.
+well before KaratBid. No continuous uptime or restoration is promised:
+one keeper pass succeeded on the 2026-12-16 safety run (11 entries
+extended to 400000 ledgers, TESTNET.md), which is one dated pass, and
+extension is not restoration.
 
 ## Older, Protocol 30, unproven
 
@@ -59,5 +69,6 @@ and no successful keeper execution is evidenced.
   no muxed id), an ML-DSA proposal and cancel (verification cost inside
   the 205,041-stroop fee, not isolated), and the millisecond audit.
 - **Still unproven:** any mainnet KaratBid transaction, an executed
-  upgrade, a plain-seller lot on a chain (tests only), users, volume,
+  upgrade, a plain-seller or classic M lot on a chain (tests only),
+  users, volume,
   and every bound in README.

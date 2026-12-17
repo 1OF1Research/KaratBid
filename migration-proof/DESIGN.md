@@ -8,8 +8,8 @@ prices the real thing before anyone needs it.
 ## What a naive layout change does today
 
 Measured on real WASM through the contract's own delayed-admin path, one
-fresh contract per plant (tests/migration.rs; raw results in the run log
-beside the record). Four directions, four different answers:
+fresh contract per plant (tests/migration.rs; run.sh prints the
+measured hashes and test output). Four directions, four different answers:
 
 - **Field added** (`Lot.cancelled_at`) or **renamed** (`cancelled` to
   `withdrawn`): the old lot does not decode at all. A host trap, not a

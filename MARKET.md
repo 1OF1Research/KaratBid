@@ -107,3 +107,145 @@ quote and payment; what a refiner would accept as a binding quote; whether
 visible terms are wanted; and whether a Stellar payment is wanted at all.
 None of that is answered here, and competitiveness follows from it, not
 from code.
+
+## Wider market case, checked 2026-12-16
+
+KaratBid has no users, pilot, customer quotes, or shown demand for
+itself; its batches are controlled testnet demonstrations. What
+follows shows demand for the underlying activity — selling scrap
+gold — and a documented information problem in how quotes are
+compared. Those are different claims, kept apart. Desk research
+only; no outreach, interviews or survey.
+
+### The flow is large and persistent
+
+The World Gold Council reports 1,404.3 tonnes of recycled gold in 2025,
+28.07% of its total supply figure by our division; at the 2025 LBMA PM
+annual average of US$3,431.5/oz that fine gold represents about
+US$154.93bn before charges and discounts (1,404.3 x 32,150.7 x
+3,431.5). Its definition excludes manufacturing process scrap and
+trade-ins, so this is market context, not KaratBid's addressable
+workshop volume. USGS estimates 90 metric tons of new and old scrap
+recycled in the United States in 2025, about 60% of reported
+consumption — about US$9.55-9.93bn of fine gold depending on the named
+price basis. Jewellery consumption was 1,542.3 t in 2025 while its
+dollar value reached a record US$172bn: fewer grams, more dollars per
+gram, so a percentage point of quote accuracy is worth more than it
+was. On the recorded synthetic reference alone, 1% is 88.5840277
+TESTDOLLAR — arithmetic, not a saving.
+
+### Quote dispersion is measured, not asserted
+
+Primary records, dated and bounded: in Consumers Union's 2009 test,
+identical items with about $70 melt drew 11-29% of market price from
+mail-in services and 36-71% of melt locally. NYC's 2011 undercover
+sweep drew $175-450 for the same items appraised at $590, with karats
+not separated when weighing close to 70% of the time. The FTC record
+names quotes only when asked and payment after melting; New Jersey
+guidance tells sellers to separate by karat and try for three offers.
+These are 2009-2014 consumer records, not current spreads and not
+workshop demand — but they establish that the same metal can draw very
+different offers and that missing inputs (weight basis, karat, price
+day, fees) are the mechanism.
+
+### Today's published trade terms still cannot be ranked as printed
+
+Checked 2026-12-16: the trade refiners checked mostly publish no comparable
+schedule. Stuller gates fees behind login ("up to 98%" in a blog),
+Rio Grande says "up to 85%" on an undefined basis for members only,
+Hoover & Strong private terms deduct 10% from its own assessment,
+Garfield and Pease & Curren publish no percentage (Pease minimums start
+at 10 oz), Arch tiers 80-90%+ by fine ounces without a pricing date,
+APMEX estimates a typical 60-85% of melt, Cash for Gold USA advertises
+up to 90% of refined value and warns that is not a melt percentage,
+and the sections above record Midwest, Dillon Gage and Specialty
+Metals minimums, floors and eligibility. Price is commonly set at
+settlement or assay date, after shipping. Cash, account credit and
+bullion settlement can carry different fees. A headline percentage is
+therefore not a quote; the comparable unit is quoted net on a shared
+basis, or an honest decline to rank. That is exactly KaratBid's
+mechanism and its calculator's decline-to-rank check.
+
+### Why Stellar and a token reference fit the record, not yet the buyer
+
+XAUm is issuer-defined as one troy ounce of 99.99% LBMA-accredited
+gold; Matrixdock's July 2026 audit reports 16,331.179 XAUm circulating
+with 771.552 on Stellar, and RedStone lists a SEP-40 XAUm feed. WGC
+puts gold tokens above US$4bn in 2025, small beside US$559bn gold-ETF
+assets. SDF reports US$55.6bn 2025 payment volume and about US$0.0007
+average fee per operation (SDF-reported, method undisclosed); Circle
+USDC exists natively on Stellar. This supports a transparent dated
+reference and cheap checkable settlement rails. It does not show any
+refiner wants Stellar-denominated quotes or stablecoin payment, XAUm
+Stellar supply is not liquidity, and the feed's XAUm-specific method
+is not published on the page read.
+
+### Competitors and the honest wedge
+
+Scrap calculators are free and common; APMEX, Rio Grande (members),
+GoldCalculator and others estimate value, and Worthy/Sotheby's auction
+finished jewellery for 10-18% / case-by-case commissions. Net
+subtraction is not new. KaratBid's narrower case: one dated snapshot
+both offers price against, deductions the contract computes rather
+than a bidder asserts, advisory ranking with seller choice, buyer and
+seller authorising one transaction that pays the seller-designated
+payout and marks the batch Sold, and a W id attributing the transfer —
+so an independent reader checks accepted terms and transfer together,
+and incomparable published terms are declined with the missing input
+named.
+
+### Realistic first user and handoff path
+
+First user is not a consumer and not a large refiner: one independent
+workshop or estate/pawn aggregator that already separates karat
+batches, keeps two refiner relationships, and receives written quotes.
+Step 1, no chain: they paste two real written quotes into the
+calculator; success is a correct rank or a correct decline naming the
+missing input, measured against their own spreadsheet. Step 2: one
+pre-agreed batch at handoff, assay and custody exactly as they already
+do it, KaratBid only recording snapshot, terms, choice; payment stays
+conventional unless they ask otherwise. Step 3 only if they want it:
+settlement in a Stellar dollar asset they already hold, with identity,
+tax, shipping, insurance and compliance owned by the licensed parties.
+Handoff: MIT repo, keyless verifier, no operator custody; a trade
+association, supplier, or refiner could host the calculator without
+KaratBid touching metal or money. None of this has happened; it is a
+testable path, each step falsifiable by a refusal.
+
+### What remains unproved
+
+Current quote spreads, workshop lot counts, whether comparable
+simultaneous quotes are sought, visible-terms appetite, binding-quote
+acceptance, Stellar payment preference, willingness to pay, revenue,
+assay quality, delivery, compliance fit. Desk research cannot
+manufacture these; only independent counterparties can.
+
+### Sources for the wider case
+
+Dated primary pages checked 2026-12-16; terms change, and the bounds
+above govern every figure. Consumer records are 2009-2014, not
+current spreads; gross metal value is not a fee pool or revenue;
+SDF figures are SDF-reported with method undisclosed on the page;
+XAUm Stellar supply is not liquidity.
+
+- <https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025>
+- <https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-gold.pdf>
+- <https://www.govinfo.gov/content/pkg/CHRG-111hhrg76578/pdf/CHRG-111hhrg76578.pdf>
+- <https://www.ftc.gov/sites/default/files/documents/public_statements/prepared-statement-federal-trade-commission-h.r.2480-truth-fur-labeling-act-and-h.r.4501-guarantee-legitimate-deal-act-james.kohm/100513furlabelingtestimony.pdf>
+- <https://a860-gpp.nyc.gov:443/downloads/f4752h72t?locale=en>
+- <https://dca.njoag.gov/blog/with-urban-cash-for-gold-initiative-new-jersey-division-of-consumer-affairs-alleges-nearly-10000-violations-at-71-jewelers-and-other-stores-confiscates-35-scales/>
+- <https://hooverandstrong.com/landing/Refining>
+- <https://blog.stuller.com/sell-your-scrap-metal-with-stullers-clean-scrap-program/>
+- <https://www.riogrande.com/scrap-metal/>
+- <https://www.garfieldrefining.com/industries/dealer/>
+- <https://www.peaseandcurren.com/>
+- <https://www.archenterprises.com/precious-metal-payout-schedule.html>
+- <https://www.apmex.com/old-gold>
+- <https://cashforgoldusa.com/what-we-pay>
+- <https://www.worthy.com/>
+- <https://www.sothebys.com/en/articles/editorial-how-to-sell-with-sothebys-a-step-by-step-guide>
+- <https://www.matrixdock.com/blog/announcements/reserve-transparency-built-through-continuous-operation-matrixdock-marks>
+- <https://www.gold.org/goldhub/research/digital-gold-case-shared-infrastructure/context>
+- <https://stellar.org/blog/foundation-news/2025-year-in-review>
+- <https://www.circle.com/multi-chain-usdc/stellar>
+- <https://www.redstone.finance/blog/from-issuance-to-markets-pricing-rwas-on-stellar>

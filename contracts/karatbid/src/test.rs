@@ -592,7 +592,7 @@ fn upgrade_proposal_needs_admin_and_a_fresh_ml_dsa_signature() {
 #[test]
 fn muxed_w_payout_settles_to_the_seller_account_with_its_id() {
     use payout_account::{PayoutAccount, PayoutAccountClient};
-    use soroban_sdk::testutils::{Events as _, MuxedAddress as _};
+    use soroban_sdk::testutils::MuxedAddress as _;
     let r = rig();
     let account_id = r.env.register(PayoutAccount, ());
     let account = PayoutAccountClient::new(&r.env, &account_id);
@@ -616,27 +616,15 @@ fn muxed_w_payout_settles_to_the_seller_account_with_its_id() {
     assert_eq!(r.client.settle(&o), net);
     // Funds land in the underlying contract, never the seller or KaratBid,
     // and the token transfer event of that invocation carries the id.
-    {
-        // Typed event read, not a debug string: the token transfer map
-        // itself carries to_muxed_id and the exact amount.
-        use soroban_sdk::xdr::{ContractEventBody, ScVal};
-        let (mut muxed, mut amount) = (None, None);
-        for e in r.env.events().all().events() {
-            let ContractEventBody::V0(body) = &e.body;
-            if let ScVal::Map(Some(map)) = &body.data {
-                for entry in map.iter() {
-                    if let (ScVal::Symbol(k), ScVal::U64(v)) = (&entry.key, &entry.val) {
-                        if k.0.as_slice() == b"to_muxed_id" { muxed = Some(*v); }
-                    }
-                    if let (ScVal::Symbol(k), ScVal::I128(v)) = (&entry.key, &entry.val) {
-                        if k.0.as_slice() == b"amount" { amount = Some(((v.hi as i128) << 64) | v.lo as i128); }
-                    }
-                }
-            }
-        }
-        assert_eq!(muxed, Some(424_242));
-        assert_eq!(amount, Some(net));
-    }
+    // Typed event read, not a debug string, and bound to one event:
+    // token, sender, receiver, amount and id all from the same transfer.
+    assert_eq!(
+        transfers(&r.env),
+        std::vec![TransferSeen {
+            token: sc(&r.pay.address), from: sc(&r.buyer_a), to: sc(&account_id),
+            amount: net, muxed_id: Some(424_242),
+        }]
+    );
     assert_eq!(r.pay.balance(&account_id), net);
     assert_eq!(r.pay.balance(&r.seller), 0);
     assert_eq!(r.pay.balance(&r.client.address), 0);
@@ -757,7 +745,715 @@ fn sixteen_batches_logic_and_default_budget_bound() {
         ids.push_back(o);
     }
     r.pay_admin.mint(&r.buyer_a, &total);
-    r.env.budget().reset_unlimited();
+    r.env.cost_estimate().budget().reset_unlimited();
     assert_eq!(r.client.settle_many(&ids), total);
     assert_eq!(r.pay.balance(&r.seller), total);
+}
+
+// ---- item-9 strengthening: exact auth, one-event binding, budgets ----
+// Local SDK host only. Nothing in this section is a chain claim: the
+// classic M route, the plain seller route and every budget figure below
+// were measured here, never on a network.
+
+/// One token transfer event, whole. ID and amount come from the same
+/// event map, and the token, sender and receiver from that same event,
+/// so no value can be borrowed from a neighbouring transfer.
+#[derive(Debug, PartialEq)]
+struct TransferSeen {
+    token: soroban_sdk::xdr::ScAddress,
+    from: soroban_sdk::xdr::ScAddress,
+    to: soroban_sdk::xdr::ScAddress,
+    amount: i128,
+    muxed_id: Option<u64>,
+}
+
+fn transfers(env: &Env) -> std::vec::Vec<TransferSeen> {
+    use soroban_sdk::testutils::Events as _;
+    use soroban_sdk::xdr::{ContractEventBody, ScAddress, ScVal};
+    let i128_of = |v: &soroban_sdk::xdr::Int128Parts| ((v.hi as i128) << 64) | v.lo as i128;
+    let mut out = std::vec::Vec::new();
+    for e in env.events().all().events() {
+        let ContractEventBody::V0(body) = &e.body;
+        let topics = body.topics.as_slice();
+        if !matches!(topics.first(), Some(ScVal::Symbol(s)) if s.0.as_slice() == b"transfer") {
+            continue;
+        }
+        let (Some(ScVal::Address(from)), Some(ScVal::Address(to))) =
+            (topics.get(1), topics.get(2))
+        else {
+            panic!("transfer topics without sender and receiver: {topics:?}")
+        };
+        let (amount, muxed_id) = match &body.data {
+            // Plain destination: a bare amount, no id field at all.
+            ScVal::I128(v) => (i128_of(v), None),
+            ScVal::Map(Some(map)) => {
+                let (mut amount, mut id) = (None, None);
+                for entry in map.iter() {
+                    match (&entry.key, &entry.val) {
+                        (ScVal::Symbol(k), ScVal::I128(v)) if k.0.as_slice() == b"amount" => {
+                            assert!(amount.replace(i128_of(v)).is_none(), "two amounts")
+                        }
+                        (ScVal::Symbol(k), ScVal::U64(v)) if k.0.as_slice() == b"to_muxed_id" => {
+                            assert!(id.replace(*v).is_none(), "two muxed ids")
+                        }
+                        other => panic!("unexpected transfer map entry {other:?}"),
+                    }
+                }
+                (amount.expect("transfer map without amount"), id)
+            }
+            other => panic!("unexpected transfer data {other:?}"),
+        };
+        out.push(TransferSeen {
+            token: ScAddress::Contract(e.contract_id.clone().expect("event contract")),
+            from: from.clone(),
+            to: to.clone(),
+            amount,
+            muxed_id,
+        });
+    }
+    out
+}
+
+fn sc(a: &Address) -> soroban_sdk::xdr::ScAddress {
+    soroban_sdk::xdr::ScAddress::from(a.clone())
+}
+
+#[test]
+fn mature_proposal_without_admin_authorisation_fails_named_and_unchanged() {
+    // The generic no-auth check elsewhere runs with no proposal stored,
+    // so it could pass for the wrong reason. Here a valid proposal is
+    // pending and then mature before authorisation is removed.
+    use soroban_sdk::{testutils::{MockAuth, MockAuthInvoke}, IntoVal, InvokeError};
+    let r = rig();
+    let hash = BytesN::from_array(&r.env, &[11u8; 32]);
+    let eta = r.client.propose_upgrade(&hash, &pq_sign(&r.env, &r.client.address, &hash, 0));
+    let pending = r.client.pending_upgrade();
+    assert_eq!(pending, Some(UpgradeProposal { wasm_hash: hash.clone(), eta }));
+    // Before maturity, missing authorisation is the failure, not the
+    // clock: the SDK try_ surface names a host abort, never Error 34.
+    r.env.set_auths(&[]);
+    assert_eq!(r.client.try_execute_upgrade(), Err(Err(InvokeError::Abort)));
+    assert_eq!(r.client.try_cancel_upgrade(), Err(Err(InvokeError::Abort)));
+    // Mature, still no admin: same named failure, state byte-for-byte.
+    r.env.ledger().set_timestamp(eta);
+    assert_eq!(r.client.try_execute_upgrade(), Err(Err(InvokeError::Abort)));
+    assert_eq!(r.client.try_cancel_upgrade(), Err(Err(InvokeError::Abort)));
+    // A different party authorising the exact call is not the admin.
+    let invoke = MockAuthInvoke {
+        contract: &r.client.address,
+        fn_name: "execute_upgrade",
+        args: ().into_val(&r.env),
+        sub_invokes: &[],
+    };
+    r.env.mock_auths(&[MockAuth { address: &r.seller, invoke: &invoke }]);
+    assert_eq!(r.client.try_execute_upgrade(), Err(Err(InvokeError::Abort)));
+    assert_eq!(r.client.pending_upgrade(), pending);
+    assert_eq!(r.client.upgrade_nonce(), 1);
+    assert_eq!(r.client.schema_version(), 1);
+    // The proposal was live through every refusal: the admin can cancel it.
+    r.env.mock_all_auths();
+    r.client.cancel_upgrade();
+    assert!(r.client.pending_upgrade().is_none());
+}
+
+#[test]
+fn exact_w_entry_and_settlement_authorisation_trees() {
+    // Exact trees, not mock-all: the seller alone opens a W lot; at
+    // settlement the buyer tree carries the nested token transfer to
+    // the exact muxed destination, and the seller tree stands beside it.
+    use payout_account::{PayoutAccount, PayoutAccountClient};
+    use soroban_sdk::{
+        testutils::{MockAuth, MockAuthInvoke, MuxedAddress as _},
+        IntoVal, InvokeError,
+    };
+    let r = rig();
+    let account_id = r.env.register(PayoutAccount, ());
+    PayoutAccountClient::new(&r.env, &account_id).init(&r.seller);
+    let w = MuxedAddress::new(&account_id, 424_242);
+    let batches = vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 }];
+    r.env.set_auths(&[]);
+    assert_eq!(
+        r.client.try_create_lot_with_payout(&r.seller, &w, &batches, &86_400),
+        Err(Err(InvokeError::Abort)),
+        "W entry point without the seller"
+    );
+    let open = MockAuthInvoke {
+        contract: &r.client.address,
+        fn_name: "create_lot_with_payout",
+        args: (&r.seller, &w, &batches, 86_400u64).into_val(&r.env),
+        sub_invokes: &[],
+    };
+    r.env.mock_auths(&[MockAuth { address: &r.seller, invoke: &open }]);
+    let id = r.client.create_lot_with_payout(&r.seller, &w, &batches, &86_400);
+    r.env.mock_all_auths();
+    let o = offer(&r, &r.buyer_a, id, 9_200, 500_000_000);
+    let net = r.client.get_offer(&o).net;
+    r.pay_admin.mint(&r.buyer_a, &net);
+    r.client.accept_offer(&r.seller, &o);
+
+    let transfer = MockAuthInvoke {
+        contract: &r.pay.address,
+        fn_name: "transfer",
+        args: (&r.buyer_a, &w, net).into_val(&r.env),
+        sub_invokes: &[],
+    };
+    let wrong_amount = MockAuthInvoke {
+        contract: &r.pay.address,
+        fn_name: "transfer",
+        args: (&r.buyer_a, &w, net - 1).into_val(&r.env),
+        sub_invokes: &[],
+    };
+    let subs = [transfer];
+    let wrong_subs = [wrong_amount];
+    let buyer_tree = MockAuthInvoke {
+        contract: &r.client.address, fn_name: "settle",
+        args: (o,).into_val(&r.env), sub_invokes: &subs,
+    };
+    let buyer_wrong = MockAuthInvoke {
+        contract: &r.client.address, fn_name: "settle",
+        args: (o,).into_val(&r.env), sub_invokes: &wrong_subs,
+    };
+    let buyer_bare = MockAuthInvoke {
+        contract: &r.client.address, fn_name: "settle",
+        args: (o,).into_val(&r.env), sub_invokes: &[],
+    };
+    let seller_tree = MockAuthInvoke {
+        contract: &r.client.address, fn_name: "settle",
+        args: (o,).into_val(&r.env), sub_invokes: &[],
+    };
+    let unchanged = |r: &Rig| {
+        assert_eq!(r.client.get_offer(&o).status, OfferStatus::Accepted);
+        assert_eq!(r.pay.balance(&account_id), 0);
+        assert_eq!(r.pay.balance(&r.buyer_a), net);
+    };
+    // Each tree independently omitted, then the buyer tree with its
+    // transfer missing, then with the transfer one unit short.
+    r.env.mock_auths(&[MockAuth { address: &r.seller, invoke: &seller_tree }]);
+    assert_eq!(r.client.try_settle(&o), Err(Err(InvokeError::Abort)), "buyer omitted");
+    unchanged(&r);
+    r.env.mock_auths(&[MockAuth { address: &r.buyer_a, invoke: &buyer_tree }]);
+    assert_eq!(r.client.try_settle(&o), Err(Err(InvokeError::Abort)), "seller omitted");
+    unchanged(&r);
+    r.env.mock_auths(&[
+        MockAuth { address: &r.buyer_a, invoke: &buyer_bare },
+        MockAuth { address: &r.seller, invoke: &seller_tree },
+    ]);
+    assert_eq!(r.client.try_settle(&o), Err(Err(InvokeError::Abort)), "transfer omitted");
+    unchanged(&r);
+    r.env.mock_auths(&[
+        MockAuth { address: &r.buyer_a, invoke: &buyer_wrong },
+        MockAuth { address: &r.seller, invoke: &seller_tree },
+    ]);
+    assert_eq!(r.client.try_settle(&o), Err(Err(InvokeError::Abort)), "wrong transfer");
+    unchanged(&r);
+    // Both exact trees together settle, one bound transfer event.
+    r.env.mock_auths(&[
+        MockAuth { address: &r.buyer_a, invoke: &buyer_tree },
+        MockAuth { address: &r.seller, invoke: &seller_tree },
+    ]);
+    assert_eq!(r.client.settle(&o), net);
+    assert_eq!(
+        transfers(&r.env),
+        std::vec![TransferSeen {
+            token: sc(&r.pay.address), from: sc(&r.buyer_a), to: sc(&account_id),
+            amount: net, muxed_id: Some(424_242),
+        }]
+    );
+}
+
+#[test]
+fn exact_multi_settle_and_payout_withdrawal_authorisation() {
+    // settle_many authorises each party once per offer, so the exact
+    // tree set carries the buyer entry with both nested transfers, the
+    // seller entry, and one bare entry per party for the second offer.
+    // That repeated-entry shape is measured here, not assumed away.
+    use payout_account::{PayoutAccount, PayoutAccountClient};
+    use soroban_sdk::{
+        testutils::{MockAuth, MockAuthInvoke, MuxedAddress as _},
+        IntoVal, InvokeError,
+    };
+    let r = rig();
+    let account_id = r.env.register(PayoutAccount, ());
+    let account = PayoutAccountClient::new(&r.env, &account_id);
+    account.init(&r.seller);
+    let w = MuxedAddress::new(&account_id, 9);
+    let id = r.client.create_lot_with_payout(
+        &r.seller, &w,
+        &vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 },
+              BatchInput { karat: 14, gross_mg: 50_000 }],
+        &86_400,
+    );
+    let o1 = offer(&r, &r.buyer_a, id, 9_000, 0);
+    let o2 = r.client.place_offer(&r.buyer_a, &id, &1, &9_000, &0, &0, &0, &(NOW + 86_400));
+    r.client.accept_offer(&r.seller, &o1);
+    r.client.accept_offer(&r.seller, &o2);
+    let (n1, n2) = (r.client.get_offer(&o1).net, r.client.get_offer(&o2).net);
+    r.pay_admin.mint(&r.buyer_a, &(n1 + n2));
+    let ids = vec![&r.env, o1, o2];
+    let subs: std::vec::Vec<MockAuthInvoke> = [n1, n2]
+        .iter()
+        .map(|net| MockAuthInvoke {
+            contract: &r.pay.address, fn_name: "transfer",
+            args: (&r.buyer_a, &w, *net).into_val(&r.env), sub_invokes: &[],
+        })
+        .collect();
+    let buyer_tree = MockAuthInvoke {
+        contract: &r.client.address, fn_name: "settle_many",
+        args: (ids.clone(),).into_val(&r.env), sub_invokes: &subs,
+    };
+    let bare = MockAuthInvoke {
+        contract: &r.client.address, fn_name: "settle_many",
+        args: (ids.clone(),).into_val(&r.env), sub_invokes: &[],
+    };
+    // One entry per party is not the tree this call needs.
+    r.env.mock_auths(&[
+        MockAuth { address: &r.buyer_a, invoke: &buyer_tree },
+        MockAuth { address: &r.seller, invoke: &bare },
+    ]);
+    assert_eq!(r.client.try_settle_many(&ids), Err(Err(InvokeError::Abort)));
+    assert_eq!(r.pay.balance(&account_id), 0);
+    r.env.mock_auths(&[
+        MockAuth { address: &r.buyer_a, invoke: &buyer_tree },
+        MockAuth { address: &r.seller, invoke: &bare },
+        MockAuth { address: &r.buyer_a, invoke: &bare },
+        MockAuth { address: &r.seller, invoke: &bare },
+    ]);
+    assert_eq!(r.client.settle_many(&ids), n1 + n2);
+    assert_eq!(transfers(&r.env).len(), 2);
+    // Withdrawal: the owner's exact tree only. The buyer authorising
+    // the same call, and nobody, both leave the balance where it is.
+    let draw = MockAuthInvoke {
+        contract: &account_id, fn_name: "withdraw",
+        args: (&r.pay.address, &r.seller, n1 + n2).into_val(&r.env), sub_invokes: &[],
+    };
+    r.env.set_auths(&[]);
+    assert!(account.try_withdraw(&r.pay.address, &r.seller, &(n1 + n2)).is_err());
+    r.env.mock_auths(&[MockAuth { address: &r.buyer_a, invoke: &draw }]);
+    assert!(account.try_withdraw(&r.pay.address, &r.seller, &(n1 + n2)).is_err());
+    assert_eq!(r.pay.balance(&account_id), n1 + n2);
+    r.env.mock_auths(&[MockAuth { address: &r.seller, invoke: &draw }]);
+    account.withdraw(&r.pay.address, &r.seller, &(n1 + n2));
+    assert_eq!(r.pay.balance(&r.seller), n1 + n2);
+    assert_eq!(r.pay.balance(&account_id), 0);
+}
+
+#[test]
+fn w_events_bind_one_transfer_each_and_a_crossed_mapping_is_absent() {
+    use soroban_sdk::testutils::MuxedAddress as _;
+    let r = rig();
+    let payout = Address::generate(&r.env);
+    // Two lots, one payout contract, different ids and different nets,
+    // settled in one call so both transfer events share the invocation.
+    let mut ids = vec![&r.env];
+    let mut nets = std::vec::Vec::new();
+    for (wid, bps) in [(111u64, 9_000u32), (222, 8_000)] {
+        let lot_id = r.client.create_lot_with_payout(
+            &r.seller, &MuxedAddress::new(&payout, wid),
+            &vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 }], &86_400,
+        );
+        let o = offer(&r, &r.buyer_a, lot_id, bps, 0);
+        r.client.accept_offer(&r.seller, &o);
+        nets.push(r.client.get_offer(&o).net);
+        ids.push_back(o);
+    }
+    assert_ne!(nets[0], nets[1]);
+    r.pay_admin.mint(&r.buyer_a, &(nets[0] + nets[1]));
+    r.client.settle_many(&ids);
+    let seen = transfers(&r.env);
+    assert_eq!(seen.len(), 2);
+    for (event, wid, net) in [(&seen[0], 111u64, nets[0]), (&seen[1], 222, nets[1])] {
+        assert_eq!(event.token, sc(&r.pay.address));
+        assert_eq!(event.from, sc(&r.buyer_a));
+        assert_eq!(event.to, sc(&payout));
+        assert_eq!((event.muxed_id, event.amount), (Some(wid), net));
+    }
+    // The accumulation fault, named: no single event carries one lot's
+    // id with the other lot's amount.
+    assert!(!seen.iter().any(|e| e.muxed_id == Some(111) && e.amount == nets[1]));
+    assert!(!seen.iter().any(|e| e.muxed_id == Some(222) && e.amount == nets[0]));
+}
+
+#[test]
+fn repeated_w_id_zero_id_absent_id_and_id_boundaries() {
+    use soroban_sdk::testutils::MuxedAddress as _;
+    // A repeated id is allowed and pools: two events, same id, their
+    // own amounts. The id alone cannot tell those lots apart, which is
+    // the named cost of reusing one.
+    let r = rig();
+    let payout = Address::generate(&r.env);
+    let mut ids = vec![&r.env];
+    let mut nets = std::vec::Vec::new();
+    for bps in [9_000u32, 8_000] {
+        let lot_id = r.client.create_lot_with_payout(
+            &r.seller, &MuxedAddress::new(&payout, 55),
+            &vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 }], &86_400,
+        );
+        let o = offer(&r, &r.buyer_a, lot_id, bps, 0);
+        r.client.accept_offer(&r.seller, &o);
+        nets.push(r.client.get_offer(&o).net);
+        ids.push_back(o);
+    }
+    r.pay_admin.mint(&r.buyer_a, &(nets[0] + nets[1]));
+    r.client.settle_many(&ids);
+    let seen = transfers(&r.env);
+    assert_eq!(
+        seen.iter().map(|e| (e.muxed_id, e.amount)).collect::<std::vec::Vec<_>>(),
+        std::vec![(Some(55), nets[0]), (Some(55), nets[1])]
+    );
+    assert_eq!(r.pay.balance(&payout), nets[0] + nets[1]);
+
+    // Zero is an id; a plain destination has no id field. The widest
+    // id round-trips through storage, the strkey and the event.
+    for wid in [0u64, 1, u64::MAX] {
+        let r = rig();
+        let payout = Address::generate(&r.env);
+        let lot_id = r.client.create_lot_with_payout(
+            &r.seller, &MuxedAddress::new(&payout, wid),
+            &vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 }], &86_400,
+        );
+        assert_eq!(r.client.get_lot(&lot_id).payout_id, Some(wid));
+        let o = offer(&r, &r.buyer_a, lot_id, 9_000, 0);
+        let net = r.client.get_offer(&o).net;
+        r.pay_admin.mint(&r.buyer_a, &net);
+        r.client.accept_offer(&r.seller, &o);
+        r.client.settle(&o);
+        assert_eq!(
+            transfers(&r.env),
+            std::vec![TransferSeen {
+                token: sc(&r.pay.address), from: sc(&r.buyer_a), to: sc(&payout),
+                amount: net, muxed_id: Some(wid),
+            }],
+            "id {wid}"
+        );
+    }
+    let r = rig();
+    let id = lot(&r);
+    let o = offer(&r, &r.buyer_a, id, 9_000, 0);
+    let net = r.client.get_offer(&o).net;
+    r.pay_admin.mint(&r.buyer_a, &net);
+    r.client.accept_offer(&r.seller, &o);
+    r.client.settle(&o);
+    // Events are the last invocation's, so read them before another call.
+    assert_eq!(transfers(&r.env)[0].muxed_id, None, "absent is not zero");
+    assert_eq!(r.client.get_lot(&id).payout_id, None);
+}
+
+#[test]
+fn classic_m_needs_a_trustline_then_settles_locally() {
+    // Local host only, no chain claim for M. A second asset's issuer
+    // supplies a classic account entry that really exists in the test
+    // ledger; a generated account without an entry would test a
+    // different fault.
+    use soroban_sdk::testutils::MuxedAddress as _;
+    let r = rig();
+    let other = r.env.register_stellar_asset_contract_v2(Address::generate(&r.env));
+    let acct = other.issuer().address();
+    assert!(strkey(&acct).starts_with('G'));
+    let m = MuxedAddress::new(&acct, 777);
+    let id = r.client.create_lot_with_payout(
+        &r.seller, &m, &vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 }], &86_400,
+    );
+    assert_eq!(r.client.get_lot(&id).payout_id, Some(777));
+    let o = offer(&r, &r.buyer_a, id, 9_000, 0);
+    let net = r.client.get_offer(&o).net;
+    r.pay_admin.mint(&r.buyer_a, &net);
+    r.client.accept_offer(&r.seller, &o);
+    // No trustline: the settlement asset refuses with its own contract
+    // code 13 (trustline missing). The code is asserted as a code,
+    // because KaratBid's try_ decoder would otherwise dress another
+    // contract's 13 in KaratBid's error names.
+    match r.client.try_settle(&o) {
+        Err(Ok(e)) => assert_eq!(e as u32, 13, "settlement asset code"),
+        other => panic!("missing trustline settled: {other:?}"),
+    }
+    assert_eq!(r.client.get_offer(&o).status, OfferStatus::Accepted);
+    assert_eq!(r.pay.balance(&r.buyer_a), net);
+    r.pay_admin.trust(&acct);
+    assert_eq!(r.client.settle(&o), net);
+    assert_eq!(
+        transfers(&r.env),
+        std::vec![TransferSeen {
+            token: sc(&r.pay.address), from: sc(&r.buyer_a), to: sc(&acct),
+            amount: net, muxed_id: Some(777),
+        }]
+    );
+    assert_eq!(r.pay.balance(&acct), net);
+    assert_eq!(r.pay.balance(&r.client.address), 0);
+}
+
+#[test]
+fn mixed_buyer_later_transfer_failure_rolls_back_whole() {
+    let r = rig();
+    let id = r.client.create_lot(
+        &r.seller,
+        &vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 },
+              BatchInput { karat: 14, gross_mg: 50_000 },
+              BatchInput { karat: 10, gross_mg: 25_000 }],
+        &86_400,
+    );
+    let buyer_c = Address::generate(&r.env);
+    let mut ids = vec![&r.env];
+    let mut nets = std::vec::Vec::new();
+    for (i, buyer) in [&r.buyer_a, &r.buyer_b, &buyer_c].iter().enumerate() {
+        let o = r.client.place_offer(
+            buyer, &id, &(i as u32), &9_000, &0, &0, &0, &(NOW + 86_400));
+        r.client.accept_offer(&r.seller, &o);
+        nets.push(r.client.get_offer(&o).net);
+        ids.push_back(o);
+    }
+    // The first two transfers can pay; the last one is one unit short.
+    r.pay_admin.mint(&r.buyer_a, &nets[0]);
+    r.pay_admin.mint(&r.buyer_b, &nets[1]);
+    r.pay_admin.mint(&buyer_c, &(nets[2] - 1));
+    assert!(r.client.try_settle_many(&ids).is_err());
+    assert_eq!(r.pay.balance(&r.seller), 0, "an earlier transfer kept its money");
+    assert_eq!(r.pay.balance(&r.buyer_a), nets[0]);
+    assert_eq!(r.pay.balance(&r.buyer_b), nets[1]);
+    assert_eq!(r.pay.balance(&buyer_c), nets[2] - 1);
+    for o in ids.iter() {
+        assert_eq!(r.client.get_offer(&o).status, OfferStatus::Accepted);
+    }
+    assert!(r.client.get_lot(&id).batches.iter().all(|b| b.status == BatchStatus::Accepted));
+    r.pay_admin.mint(&buyer_c, &1);
+    assert_eq!(r.client.settle_many(&ids), nets[0] + nets[1] + nets[2]);
+    assert_eq!(transfers(&r.env).len(), 3);
+}
+
+#[test]
+fn pruning_a_full_list_keeps_exactly_the_live_membership() {
+    let r = rig();
+    let id = lot(&r);
+    // 64 stored: 20 expiring soon, 20 withdrawn, 24 live to the end.
+    let mut soon = std::vec::Vec::new();
+    let mut withdrawn = std::vec::Vec::new();
+    let mut live = std::vec::Vec::new();
+    for _ in 0..20 {
+        soon.push(r.client.place_offer(&r.buyer_a, &id, &0, &9_000, &0, &0, &0, &(NOW + 10)));
+    }
+    for _ in 0..20 {
+        let o = offer(&r, &r.buyer_a, id, 9_000, 0);
+        r.client.withdraw_offer(&r.buyer_a, &o);
+        withdrawn.push(o);
+    }
+    for _ in 0..24 {
+        live.push(offer(&r, &r.buyer_b, id, 9_000, 0));
+    }
+    assert_eq!(r.client.batch_offers(&id, &0).len(), 64);
+    r.env.ledger().set_timestamp(NOW + 10);
+    let fresh = r.client.place_offer(&r.buyer_b, &id, &0, &9_500, &0, &0, &0, &(NOW + 86_400));
+    live.push(fresh);
+    let listed: std::vec::Vec<u64> = r.client.batch_offers(&id, &0).iter().collect();
+    assert_eq!(listed, live, "pruning changed live membership or order");
+    // Pruned records stay readable by id, with their own status.
+    assert_eq!(r.client.get_offer(&soon[0]).status, OfferStatus::Live);
+    assert_eq!(r.client.get_offer(&withdrawn[0]).status, OfferStatus::Withdrawn);
+    assert_eq!(r.client.best_offer(&id, &0), fresh);
+}
+
+/// Settle `n` accepted batches of one lot and report the metered cost.
+/// Native Rust in the SDK host: VM instantiation and WASM execution are
+/// not in these figures, so they understate a network call and are a
+/// regression measure, never a throughput or callable-on-chain claim.
+/// The real-WASM table lives in upgrade-proof.
+fn settle_cost(n: u32, unlimited: bool) -> (u64, u64, soroban_sdk::testutils::cost_estimate::InvocationResources) {
+    let r = rig();
+    let mut batches = vec![&r.env];
+    for _ in 0..n {
+        batches.push_back(BatchInput { karat: 18, gross_mg: 10_000 });
+    }
+    let id = r.client.create_lot(&r.seller, &batches, &86_400);
+    let mut ids = vec![&r.env];
+    let mut total = 0i128;
+    for i in 0..n {
+        let o = r.client.place_offer(&r.buyer_a, &id, &i, &9_000, &0, &0, &0, &(NOW + 86_400));
+        r.client.accept_offer(&r.seller, &o);
+        total += r.client.get_offer(&o).net;
+        ids.push_back(o);
+    }
+    r.pay_admin.mint(&r.buyer_a, &total);
+    if unlimited {
+        r.env.cost_estimate().budget().reset_unlimited();
+    } else {
+        r.env.cost_estimate().budget().reset_default();
+    }
+    assert_eq!(r.client.settle_many(&ids), total);
+    let budget = r.env.cost_estimate().budget();
+    (budget.cpu_instruction_cost(), budget.memory_bytes_cost(), r.env.cost_estimate().resources())
+}
+
+#[test]
+fn measured_settle_and_full_list_costs_with_their_bound() {
+    // SDK default test budget: 100,000,000 CPU instructions and
+    // 40 MiB (soroban-env-host 30.0.1 budget limits). Measured
+    // 2026-12-16 on this locked tree, native host, mock-all auth:
+    //   settle 1: cpu 671,434 mem 258,215 res 536,831 insn, 6 writes
+    //   settle 2: cpu 1,265,598 mem 400,307 res 1,090,663, 9 writes
+    //   settle 4: cpu 2,649,292 mem 732,782 res 2,394,258, 15 writes
+    //   settle 8: cpu 6,087,190 mem 1,590,896 res 5,672,875, 27 writes
+    //   settle 16, unlimited only: cpu 15,627,155 mem 4,079,780
+    //     res 14,889,976 insn, 51 writes, 13,592 write bytes
+    // Eight is the highest size that completes under the untouched
+    // default, with about 93.9M CPU and 40.3MB of the default budget
+    // to spare on the metered side. Nine and up stop in the SDK test
+    // harness itself (the next test): the host's authorisation
+    // snapshot runs on a shadow budget and refuses before the call
+    // can report, so the default-budget ceiling measured here is a
+    // harness bound, not proof about a network transaction. Bounds
+    // below are loose regression rails around the measured figures;
+    // entry counts are exact, because storage shape should not drift.
+    let mut previous = 0u64;
+    for (n, writes, cpu_rail) in [(1u32, 6u32, 2_000_000u64), (2, 9, 3_000_000),
+                                  (4, 15, 6_000_000), (8, 27, 13_000_000)] {
+        let (cpu, mem, res) = settle_cost(n, false);
+        std::println!("settle n={n} default cpu={cpu} mem={mem} resources={res:?}");
+        assert_eq!(res.write_entries, writes, "n={n}");
+        assert!(cpu > previous && cpu < cpu_rail, "n={n} cpu {cpu}");
+        assert!(cpu < 100_000_000 && mem < 40 * 1024 * 1024, "n={n} past default");
+        previous = cpu;
+    }
+    let (cpu, mem, res) = settle_cost(16, true);
+    std::println!("settle n=16 unlimited cpu={cpu} mem={mem} resources={res:?}");
+    assert_eq!(res.write_entries, 51);
+    assert!(cpu > previous && cpu < 32_000_000, "n=16 cpu {cpu}");
+    assert!(res.instructions > 0 && res.instructions < 30_000_000);
+
+    // Full 64-offer list: ranking it, and the pruning place_offer that
+    // walks all 64 stored records, both under the untouched default.
+    // Measured 2026-12-16: best cpu 3,709,912 (67 memory reads, no
+    // writes); pruning cpu 4,123,483 (71 reads, 4 writes).
+    let r = rig();
+    let id = lot(&r);
+    for _ in 0..64 {
+        r.client.place_offer(&r.buyer_a, &id, &0, &9_000, &0, &0, &0, &(NOW + 10));
+    }
+    r.env.cost_estimate().budget().reset_default();
+    assert!(r.client.best_offer(&id, &0) > 0);
+    let (cpu, res) = (r.env.cost_estimate().budget().cpu_instruction_cost(),
+                      r.env.cost_estimate().resources());
+    std::println!("best 64 default cpu={cpu} resources={res:?}");
+    assert_eq!(res.write_entries, 0);
+    assert!(cpu < 8_000_000, "best 64 cpu {cpu}");
+    r.env.ledger().set_timestamp(NOW + 10);
+    r.env.cost_estimate().budget().reset_default();
+    let fresh = r.client.place_offer(&r.buyer_b, &id, &0, &9_000, &0, &0, &0, &(NOW + 86_400));
+    let (cpu, res) = (r.env.cost_estimate().budget().cpu_instruction_cost(),
+                      r.env.cost_estimate().resources());
+    std::println!("prune 64 default cpu={cpu} resources={res:?}");
+    assert!(cpu < 9_000_000, "prune 64 cpu {cpu}");
+    assert_eq!(r.client.batch_offers(&id, &0).len(), 1);
+    assert_eq!(r.client.best_offer(&id, &0), fresh);
+}
+
+#[test]
+#[should_panic(expected = "ExceededLimit")]
+fn sixteen_under_the_sdk_default_stops_in_the_test_harness() {
+    // Kept as a measured bound, not hidden: if a future locked SDK
+    // lets this complete, this test fails and the table above gets
+    // remeasured instead of quoting a stale ceiling. Nine batches
+    // stop the same way (checked 2026-12-16, one process per size);
+    // eight completes. The panic is the host authorisation snapshot
+    // on its shadow budget, after the metered work, so no network
+    // size is claimed from it in either direction.
+    let _ = settle_cost(16, false);
+}
+
+#[test]
+fn ttl_threshold_equality_and_just_over() {
+    use soroban_sdk::testutils::{Ledger as _, storage::{Instance as _, Persistent as _}};
+    let r = rig();
+    let a = lot(&r);
+    let b = lot(&r);
+    let oa = offer(&r, &r.buyer_a, a, 9_000, 0);
+    let ob = offer(&r, &r.buyer_a, b, 9_000, 0);
+    let ttls = |r: &Rig, lot_id: u64| {
+        r.env.as_contract(&r.client.address, || {
+            (r.env.storage().persistent().get_ttl(&Key::Lot(lot_id)),
+             r.env.storage().instance().get_ttl())
+        })
+    };
+    assert_eq!(ttls(&r, a), (TTL_EXTEND_TO, TTL_EXTEND_TO));
+    // One ledger over the threshold: a write extends neither the lot
+    // nor the instance. A shared entry can sit just over the threshold
+    // with only that much life, whatever the extend-to figure says.
+    r.env.ledger().set_sequence_number(TTL_EXTEND_TO - TTL_THRESHOLD - 1);
+    assert_eq!(ttls(&r, a), (TTL_THRESHOLD + 1, TTL_THRESHOLD + 1));
+    r.client.accept_offer(&r.seller, &oa);
+    let _ = r.client.config(); // the instance write path
+    assert_eq!(ttls(&r, a), (TTL_THRESHOLD + 1, TTL_THRESHOLD + 1),
+               "a write just over the threshold must not claim a reset");
+    // At the threshold exactly, the same write extends to the target.
+    r.env.ledger().set_sequence_number(TTL_EXTEND_TO - TTL_THRESHOLD);
+    assert_eq!(ttls(&r, b), (TTL_THRESHOLD, TTL_THRESHOLD));
+    r.client.accept_offer(&r.seller, &ob);
+    let _ = r.client.config();
+    assert_eq!(ttls(&r, b), (TTL_EXTEND_TO, TTL_EXTEND_TO));
+}
+
+#[test]
+fn expiry_skew_and_bound_equality() {
+    let r = rig();
+    let one = vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 }];
+    // Feed skew: exactly 300 seconds ahead passes, 301 is refused
+    // (the refusal is also covered with the other feed faults).
+    r.oracle.set(&PRICE, &(NOW + MAX_FUTURE_SKEW_SECS), &8, &true, &true);
+    assert!(r.client.try_create_lot(&r.seller, &one, &MIN_LOT_SECS).is_ok());
+    r.oracle.set(&PRICE, &NOW, &8, &true, &true);
+    // Duration bounds are inclusive at both ends.
+    let longest = r.client.create_lot(&r.seller, &one, &MAX_LOT_SECS);
+    assert_eq!(r.client.get_lot(&longest).expires_at, NOW + MAX_LOT_SECS);
+    // Widest payout share, offer expiry exactly at lot expiry.
+    let id = r.client.create_lot(&r.seller, &one, &3_600);
+    let o = r.client.place_offer(
+        &r.buyer_a, &id, &0, &MAX_PAYOUT_BPS, &0, &0, &0, &(NOW + 3_600));
+    r.client.accept_offer(&r.seller, &o);
+    let net = r.client.get_offer(&o).net;
+    r.pay_admin.mint(&r.buyer_a, &net);
+    // One second before expiry settles; equality is expired, measured
+    // on a second lot so both sides of the same second are real.
+    r.env.ledger().set_timestamp(NOW + 3_599);
+    assert_eq!(r.client.settle(&o), net);
+    r.oracle.set(&PRICE, &(NOW + 3_599), &8, &true, &true);
+    let id2 = r.client.create_lot(&r.seller, &one, &3_600);
+    let expiry = NOW + 3_599 + 3_600;
+    let o2 = r.client.place_offer(&r.buyer_a, &id2, &0, &9_000, &0, &0, &0, &expiry);
+    r.client.accept_offer(&r.seller, &o2);
+    r.env.ledger().set_timestamp(expiry);
+    assert_eq!(r.client.try_settle(&o2), Err(Ok(Error::OfferExpired)));
+    assert_eq!(r.client.best_offer(&id2, &0), 0);
+    r.client.release_lapsed(&o2);
+    assert_eq!(r.client.get_offer(&o2).status, OfferStatus::Lapsed);
+}
+
+#[test]
+fn same_second_ledgers_order_nothing_by_sequence() {
+    // Two ledgers can share a timestamp. The contract reads time, never
+    // sequence, for pricing and expiry: lots opened on different
+    // sequences in the same second store the same times, and advancing
+    // sequence alone neither expires an offer nor matures an upgrade.
+    use soroban_sdk::testutils::Ledger as _;
+    let r = rig();
+    let one = vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 }];
+    r.env.ledger().set_sequence_number(1_000);
+    let a = r.client.create_lot(&r.seller, &one, &86_400);
+    r.env.ledger().set_sequence_number(1_001);
+    assert_eq!(r.env.ledger().timestamp(), NOW);
+    let b = r.client.create_lot(&r.seller, &one, &86_400);
+    let (la, lb) = (r.client.get_lot(&a), r.client.get_lot(&b));
+    assert_eq!(
+        (la.created_at, la.expires_at, la.snapshot_timestamp, la.batches),
+        (lb.created_at, lb.expires_at, lb.snapshot_timestamp, lb.batches)
+    );
+    let o = offer(&r, &r.buyer_a, a, 9_000, 0);
+    r.client.accept_offer(&r.seller, &o);
+    let hash = BytesN::from_array(&r.env, &[12u8; 32]);
+    let eta = r.client.propose_upgrade(&hash, &pq_sign(&r.env, &r.client.address, &hash, 0));
+    // Sequence runs far ahead inside the same second: still not expired,
+    // still too early, because both rules are clock rules.
+    r.env.ledger().set_sequence_number(50_000);
+    assert_eq!(r.client.try_release_lapsed(&o), Err(Ok(Error::OfferNotExpired)));
+    assert_eq!(r.client.try_execute_upgrade(), Err(Ok(Error::UpgradeTooEarly)));
+    assert_eq!(r.client.pending_upgrade().unwrap().eta, eta);
+    let net = r.client.get_offer(&o).net;
+    r.pay_admin.mint(&r.buyer_a, &net);
+    assert_eq!(r.client.settle(&o), net);
 }

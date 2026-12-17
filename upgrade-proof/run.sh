@@ -20,6 +20,8 @@ check_release() {
   fi
 }
 trap check_release EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 "$STELLAR" --version | head -n 1
 (cd "$ROOT" && CARGO_TARGET_DIR="$ROOT/target/upgrade-proof-base" "$STELLAR" contract build --package karatbid)
@@ -28,16 +30,23 @@ V1="$ROOT/target/upgrade-proof-base/wasm32v1-none/release/karatbid.wasm"
 V2SRC="$ROOT/target/upgrade-v2-src"
 rm -rf "$V2SRC"
 mkdir -p "$V2SRC"
-# Source only: no target, no this proof crate, no snapshots.
-(cd "$ROOT" && tar cf - --exclude=./target --exclude=./.git --exclude=./upgrade-proof \
-  --exclude='*/test_snapshots' .) | (cd "$V2SRC" && tar xf -)
+# Only the tracked inputs the build reads: no target, caches,
+# environments, snapshots, client, web, evidence or untracked material.
+# An intermediate archive, not a pipe, so a copy fault on either side
+# stops the proof under set -e.
+INPUTS="Cargo.toml Cargo.lock rust-toolchain.toml contracts tools"
+COPY_TAR="$ROOT/target/upgrade-v2-src.tar"
+(cd "$ROOT" && tar cf "$COPY_TAR" --exclude='*/test_snapshots' --exclude='*/target' $INPUTS)
+(cd "$V2SRC" && tar xf "$COPY_TAR")
+rm -f "$COPY_TAR"
 # The one test-only change, checked to have landed exactly once.
-python3 -c 'import sys; p=sys.argv[1]; s=open(p).read(); a="pub const SCHEMA_VERSION: u32 = 1;"; assert s.count(a)==1; open(p,"w").write(s.replace(a,"pub const SCHEMA_VERSION: u32 = 2;"))' "$V2SRC/contracts/karatbid/src/lib.rs"
+python3 -c 'import sys; p=sys.argv[1]; s=open(p).read(); a="pub const SCHEMA_VERSION: u32 = 1;"; sys.exit("schema constant not found exactly once") if s.count(a)!=1 else None; open(p,"w").write(s.replace(a,"pub const SCHEMA_VERSION: u32 = 2;"))' "$V2SRC/contracts/karatbid/src/lib.rs"
 grep -qx 'pub const SCHEMA_VERSION: u32 = 2;' "$V2SRC/contracts/karatbid/src/lib.rs"
-if diff -r --exclude=target --exclude=.git --exclude=upgrade-proof --exclude=test_snapshots \
-     "$ROOT" "$V2SRC" | grep -c '^[<>]' | grep -qx 2; then :; else
-  echo "v2 source differs from v1 by more than the schema constant" >&2; exit 1
-fi
+DIFFLINES=$(for p in $INPUTS; do
+  diff -r --exclude=test_snapshots --exclude=target "$ROOT/$p" "$V2SRC/$p" || true
+done | grep -c '^[<>]' || true)
+[ "$DIFFLINES" -eq 2 ] || {
+  echo "v2 source differs from v1 by more than the schema constant" >&2; exit 1; }
 (cd "$V2SRC" && CARGO_TARGET_DIR="$ROOT/target/upgrade-proof-variant" "$STELLAR" contract build --package karatbid)
 V2="$ROOT/target/upgrade-proof-variant/wasm32v1-none/release/karatbid.wasm"
 

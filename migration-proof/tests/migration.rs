@@ -421,3 +421,84 @@ fn fresh_schema2_install_is_not_stuck_pending() {
     assert_eq!(lot, 1);
     assert_eq!(v2.get_lot(&lot).cancelled_at, 0);
 }
+
+#[test]
+fn w_payout_survives_a_failed_migration_then_settles_after_it() {
+    // A non-default muxed W payout through the whole path: a failed
+    // migration leaves its record and the counters exactly as schema 1
+    // wrote them, and the repaired migration carries payout, id,
+    // strkey, list membership, nonce and pending state into settlement.
+    use soroban_sdk::{testutils::MuxedAddress as _, MuxedAddress};
+    let r = rig("KARATBID_V1_WASM");
+    let payout = Address::generate(&r.env);
+    let w = MuxedAddress::new(&payout, 424_242);
+    let lot_id = r.client.create_lot_with_payout(
+        &r.seller, &w,
+        &vec![&r.env, BatchInput { karat: 18, gross_mg: 100_000 },
+              BatchInput { karat: 14, gross_mg: 50_000 }],
+        &(7 * DAY),
+    );
+    let plain = r.client.create_lot(
+        &r.seller, &vec![&r.env, BatchInput { karat: 10, gross_mg: 25_000 }], &(7 * DAY));
+    let buyer_b = Address::generate(&r.env);
+    let o1 = r.client.place_offer(&r.buyer, &lot_id, &0, &9_200, &500_000_000, &0, &0, &(NOW + 6 * DAY));
+    let o2 = r.client.place_offer(&buyer_b, &lot_id, &0, &9_500, &5_000_000_000, &0, &0, &(NOW + 6 * DAY));
+    let o3 = r.client.place_offer(&r.buyer, &lot_id, &1, &9_000, &0, &0, &0, &(NOW + 6 * DAY));
+    r.client.accept_offer(&r.seller, &o1);
+    r.pay_admin.mint(&r.buyer, &100_000_000_000);
+    let (lot_before, plain_before) = (r.client.get_lot(&lot_id), r.client.get_lot(&plain));
+    let lists_before = (r.client.batch_offers(&lot_id, &0), r.client.batch_offers(&lot_id, &1));
+    assert_eq!(lists_before.0, vec![&r.env, o1, o2]);
+    assert_eq!(lists_before.1, vec![&r.env, o3]);
+    assert_eq!(lot_before.payout_id, Some(424_242));
+
+    // Plant the missing record the counters name, then upgrade.
+    r.env.as_contract(&r.id, || {
+        r.env.storage().persistent().remove(&(symbol_short!("Lot"), plain))
+    });
+    let eta = upgrade_to(&r, "KARATBID_MIGRATING_WASM");
+    let v2 = V2Client::new(&r.env, &r.id);
+    assert_eq!(r.client.upgrade_nonce(), 1);
+    assert!(r.client.pending_upgrade().is_none());
+    assert_eq!(v2.try_migrate(), Err(Ok(Error2::MigrationRecordMissing)));
+    // Failed whole: no marker, the W record still has no schema-2
+    // field and still carries its payout keys, nonce and pending
+    // state unchanged, and no money moved.
+    assert_eq!(v2.stored_schema(), None);
+    let raw: Map<Symbol, Val> = r.env.as_contract(&r.id, || {
+        r.env.storage().persistent().get(&(symbol_short!("Lot"), lot_id)).unwrap()
+    });
+    assert!(!raw.contains_key(Symbol::new(&r.env, "cancelled_at")));
+    assert!(raw.contains_key(Symbol::new(&r.env, "payout_id")));
+    assert!(raw.contains_key(Symbol::new(&r.env, "payout_strkey")));
+    assert_eq!(r.client.upgrade_nonce(), 1);
+    assert!(r.client.pending_upgrade().is_none());
+    assert_eq!(r.pay.balance(&payout), 0);
+
+    // Restore the record; the same migration now runs clean.
+    r.env.as_contract(&r.id, || {
+        r.env.storage().persistent().set(&(symbol_short!("Lot"), plain), &plain_before)
+    });
+    v2.migrate();
+    assert_eq!(v2.stored_schema(), Some(2));
+    let n = v2.get_lot(&lot_id);
+    assert_eq!(n.seller, lot_before.seller);
+    assert_eq!(n.payout, payout);
+    assert_eq!(n.payout_id, Some(424_242));
+    assert_eq!(n.payout_strkey, w.to_strkey());
+    assert_eq!(n.batches, lot_before.batches);
+    assert_eq!(n.cancelled_at, 0);
+    assert_eq!(
+        (r.client.batch_offers(&lot_id, &0), r.client.batch_offers(&lot_id, &1)),
+        lists_before,
+        "list membership or order changed in migration"
+    );
+    assert_eq!(r.client.upgrade_nonce(), 1);
+    // Settlement after migration pays the W destination exact.
+    assert_eq!(v2.settle(&o1), 79_362_454_476);
+    assert_eq!(r.pay.balance(&payout), 79_362_454_476);
+    assert_eq!(r.pay.balance(&r.seller), 0);
+    assert_eq!(r.pay.balance(&r.id), 0);
+    assert_eq!(v2.get_offer(&o1).settled_at, eta);
+    assert_eq!(v2.get_lot(&lot_id).batches.get(0).unwrap().status, BatchStatus::Sold);
+}

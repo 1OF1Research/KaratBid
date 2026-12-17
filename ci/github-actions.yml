@@ -1,0 +1,94 @@
+# Copy this file to .github/workflows/ci.yml to enable it.
+# It ships at ci/github-actions.yml because the connector integration
+# used to publish this tree cannot write workflow files. CI has never
+# run for this tree; no CI run is claimed.
+# No-cost checks for KaratBid. Nothing here signs, holds a key, or
+# writes to a chain: the offline job needs no network beyond checkout
+# and package setup, and the build job fetches only locked crates, the
+# pinned toolchain and the pinned Stellar CLI. No cache is restored,
+# so a run is an empty-cache build of the revision it checks out.
+# This file shipping in a tree is not a CI run; only a run's own log
+# says what that run did.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+      - name: Offline judge check (five evidence digests, verifier, replay, self-tests)
+        run: sh scripts/judge-check.sh
+      - name: Node calculator
+        run: node web/calculator.test.js
+      - name: Python client self-tests with the hashed lock
+        run: |
+          python3 -m venv "$RUNNER_TEMP/karatbid-venv"
+          "$RUNNER_TEMP/karatbid-venv/bin/pip" install --no-cache-dir --require-hashes -r client/requirements.lock
+          "$RUNNER_TEMP/karatbid-venv/bin/python" client/journey.py --self-test
+          "$RUNNER_TEMP/karatbid-venv/bin/python" client/demo-keeper.py --self-test
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --target wasm32v1-none --profile minimal
+          rustc --version
+          cargo --version
+      - name: Locked contract tests
+        run: cargo test --locked
+      - name: Upgrade signer tests
+        run: cargo test --locked --manifest-path tools/upgrade-signer/Cargo.toml
+      - name: Pinned Stellar CLI 30.0.1
+        run: |
+          cargo install --locked --version 30.0.1 stellar-cli
+          stellar --version
+      - name: Contract build and the three WASM pins
+        run: |
+          stellar contract build
+          python3 - <<'PY'
+          import hashlib, pathlib, sys
+          pins = {
+              "karatbid.wasm": (28488, "9351e4b05307d1d57e187a0fed8cfa3df00c9fe88870f0df662993a07044462a"),
+              "controlled_mock_oracle.wasm": (3533, "272b115c110f70abfed70b1f2b994b8386dd89f27663b04c56dfcfa259e8a65f"),
+              "payout_account.wasm": (1712, "4944d0e6b39a97d6ddbbbfc4484026509e8d6688b55ff117b319d015c6a28fd5"),
+          }
+          bad = 0
+          for name, (size, want) in pins.items():
+              data = (pathlib.Path("target/wasm32v1-none/release") / name).read_bytes()
+              got = hashlib.sha256(data).hexdigest()
+              print(name, len(data), got)
+              bad |= len(data) != size or got != want
+          sys.exit(1 if bad else 0)
+          PY
+      - name: Real-WASM upgrade proof
+        run: sh upgrade-proof/run.sh
+      - name: Real-WASM migration proof
+        run: sh migration-proof/run.sh
+      - name: Release WASM still the pinned bytes after the proofs
+        run: |
+          sha256sum -c - <<'PINS'
+          9351e4b05307d1d57e187a0fed8cfa3df00c9fe88870f0df662993a07044462a  target/wasm32v1-none/release/karatbid.wasm
+          272b115c110f70abfed70b1f2b994b8386dd89f27663b04c56dfcfa259e8a65f  target/wasm32v1-none/release/controlled_mock_oracle.wasm
+          4944d0e6b39a97d6ddbbbfc4484026509e8d6688b55ff117b319d015c6a28fd5  target/wasm32v1-none/release/payout_account.wasm
+          PINS

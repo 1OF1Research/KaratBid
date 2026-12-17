@@ -11,8 +11,20 @@ Historical commit, named for the record only:
 `2ec177e3ebb0321c2fadcc3ca18307bb6bb8ff2c` (2026-12-16, 77 files; an
 anonymous cold clone at that head ran the client self-test and the
 offline verifier of that day). Work after it changes the commit, so
-that clone proves nothing about a later revision, and no empty-cache
-full build is claimed here.
+that clone proves nothing about a later revision. A clean empty-cache build ran later that day,
+2026-12-16T23:38:32-23:46:37Z, on a separate Linux machine: the code
+tree copied without target or caches (106 files), fresh Cargo home,
+fresh target and virtual environment, network only to fetch locked
+crates and the pinned Python package, Rust 1.100.0 with wasm32v1-none,
+Stellar CLI 30.0.1, Python 3.12.3, Node 18.19.1. Every step exit 0:
+offline judge check, Node calculator, client and keeper self-tests
+with stellar-sdk present, replay, `cargo test --locked` 45, signer 5,
+`stellar contract build` matching all three sizes and hashes below,
+upgrade proof 4 and migration proof 7, release bytes still the pins
+after the proofs, test snapshots unchanged. The sanitized log is kept
+outside this repository, since a log inside the commit it attests
+would be self-referential; it attests the code tree copied that
+evening, and the exact filed revision must still be re-checked.
 
 ## Check it offline first
 
@@ -23,16 +35,18 @@ python3 scripts/verify-journey.py
 python3 scripts/replay.py
 ```
 
-Or `sh scripts/judge-check.sh`, which also checks the three evidence
+Or `sh scripts/judge-check.sh`, which also checks the five evidence
 digests below, the verifier mutation self-test and three synthetic
-script self-tests. Expected values:
-27 transactions in each capture; reference 88584027686
+script self-tests. The verifier and replay cover runs 1 and 2 only;
+run 3 and the keeper pass are digest-pinned there, with no raw-receipt
+manifest claimed for them. Expected values:
+27 transactions in each of runs 1 and 2; reference 88584027686
 (8,858.4027686 TESTDOLLAR); offer A quoted net 79154826301
 (7,915.4826301), offer B 80997305471 (8,099.7305471), B higher by
 1842479170 (184.2479170) after the three stated deductions; W transfer
 event `to_muxed_id` 1 for 80997305471; KaratBid balance 0. A digest
 identifies a copy; a digest alone cannot certify a network, and the
-verifier prints the scope it actually checks. The verifier strictly decodes both runs' envelopes, results and
+verifier prints the scope it actually checks. The verifier strictly decodes runs 1 and 2's envelopes, results and
 headers, recomputes hashes, checks source and authorisation
 signatures, derives the nets from signed arguments, and binds the
 unique W event, effects, reads and balances together; 20 mutations
@@ -43,22 +57,24 @@ re-verified offline (no standard-library ML-DSA); captured records
 cannot certify network inclusion, current availability, ownership
 or mock-seed provenance.
 
-## Two controlled runs, kept apart
+## Controlled runs, kept apart
 
-Both are $0 Stellar testnet demonstrations with fresh controlled
+Every run is a $0 Stellar testnet demonstration with fresh controlled
 accounts, a labelled mock seeded from one reported dated read, and
-valueless TESTDOLLAR issued by that run's admin. No USDT0, no house
+valueless TESTDOLLAR issued by that run's admin. No users, pilot or
+customer contact; video is optional for this event and none was made. No USDT0, no house
 wallet, no mainnet write. The mainnet XAUM identifier
 `CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO` is an input
 label the mock answers for; nothing calls it. The reference is USD per
 XAUM token, never spot melt, and the mock cannot authenticate its
-seed. One dated price observation served each lot: raw 367369500000
-(3673.695 USD per XAUM token, 8 decimals) at 1797451430 =
-2026-12-16T20:03:50Z. The separate 2026-12-14 base and scale check
+seed. One dated price observation served each lot: runs 1 and 2 raw
+367369500000 (3673.695 USD per XAUM token, 8 decimals) at 1797451430 =
+2026-12-16T20:03:50Z; run 3 raw 370129300000 (3701.293) at 1797463480
+= 2026-12-16T23:24:40Z. The separate 2026-12-14 base and scale check
 (USD, 8 decimals, 3677.605 at that read) is a different observation,
-never the lot price. Fifty-four listed transactions across two runs
-document two controlled batches and zero market activity. Neither
-record proves live availability now.
+never a lot price. The listed transactions document controlled
+batches and zero market activity. No record here proves live
+availability now.
 
 ### Run 1 — original controlled capture
 
@@ -80,7 +96,7 @@ record proves live availability now.
   ML-DSA proposal
   `fc0b0237973261394206c45b6d9bef210d1f76c6e1f06267ab381a489d6793c8`,
   cancel `fef0f15abc3aa9e6c90a113d512f5c6e86bbe662ec408728c711bfe91be39c37`.
-  **No upgrade was executed on chain**, in either run.
+  **No upgrade was executed on chain**, in any run.
 - "Direct" means buyer to the seller-designated payout, in the same
   transaction that marks the batch Sold. The owner withdrawal to the
   seller is a separate transaction. Funds pool in the seller-owned
@@ -117,11 +133,56 @@ record proves live availability now.
   ML-DSA proposal
   `1d54a8d6fc4fd642cb5685bd629d94c82c5900c339213e71d548fec4d5b8195d`,
   cancel `0a3a9e1f5d521563e9a1bd141ff1819556fcb44b0d803c32a2a355696488081a`.
-- The client as it stood on 2026-12-16 ran this. Any later change to
-  client behaviour needs a fresh demonstration before anyone says the
-  changed client ran.
+- The client as it stood at that hour ran this. Behaviour then changed,
+  so the shipped client was demonstrated again, below.
 
-## Deployed WASM, both runs
+### Run 3 — demonstrated shipped safety client, and one keeper pass
+
+- Record: `evidence/2026-12-16/client-safety-journey.json` (15,172
+  bytes), SHA-256
+  `f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d`:
+  the journey record with its dated source record, 27 transaction
+  hashes, read-backs and millisecond audit,
+  2026-12-16T23:30:03-23:33:20Z. `scripts/verify-journey.py` still
+  names only the two earlier runs and their price, so **no raw-receipt
+  manifest is claimed for this run**; its hashes stand for a collector
+  that learns its name. The safety shape itself — pinned testnet and
+  identifiers, read-only preflight before any key, dated source record
+  re-validated and never re-dated, intent checks before signing,
+  journal with expected hash before each send, committed ids read from
+  metadata, exact event and balances — is named with its limits in
+  TESTNET.md and the client docstring.
+- KaratBid `CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW`
+- Labelled mock `CCLUWDJCANHZOQ6NIL4VNBOAVZBQW3ES2NW6EQVSGHJBSG4Z4EOWHKZR`
+- Seller payout account
+  `CDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W3K6H`, W payout
+  `WDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W2AAAAAAAAAAAAHT4O`
+- TESTDOLLAR `CCPUNXQM26RJGVR2CTX5WUSIYHB53OL3YB2Q56VW2UNSAYPRM65343KH`
+- Reference 89249499914 (8,924.9499914 TESTDOLLAR); nets A 79787024918
+  (7,978.7024918) and B 81609539920 (8,160.9539920), B higher by
+  1822515002 (182.2515002) after the three stated deductions; committed
+  lot 1, offers 1 and 2, best 2. Settle
+  `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`
+  at ledger 6288063, exact event with `to_muxed_id` 1; balances zero
+  before mint, payout 81609539920 and the rest zero after settlement,
+  seller 81609539920 and the rest zero after withdrawal; duplicate
+  settle `Error(Contract, #28)` in live-state simulation; ML-DSA
+  proposal nonce 0 to 1, cancelled, pending empty, never executed.
+- Keeper: `evidence/2026-12-16/keeper-pass.json` (7,988 bytes),
+  SHA-256
+  `6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb`.
+  One successful pass on this same run,
+  2026-12-16T23:33:38-23:34:45Z, from a fresh dated source record of
+  the same reading, never re-dated: exactly the matching settle event
+  verified, lifetimes read before and after, 11 entries extended to
+  400000 ledgers (four instances, three code entries, lot, batch list,
+  both offers; ledgers 6288074-6288084), one balance entry already
+  further out and left alone, KaratBid's balance entry absent because
+  it never held funds, mock re-seeded at ledger 6288085, state read
+  back. One dated pass, not an uptime promise; extension is not
+  restoration.
+
+## Deployed WASM, every run
 
 | WASM | Bytes | SHA-256 |
 |---|---:|---|
@@ -129,8 +190,8 @@ record proves live availability now.
 | Labelled mock | 3,533 | `272b115c110f70abfed70b1f2b994b8386dd89f27663b04c56dfcfa259e8a65f` |
 | Seller payout | 1,712 | `4944d0e6b39a97d6ddbbbfc4484026509e8d6688b55ff117b319d015c6a28fd5` |
 
-Run 2's signed uploads hash to the same three code hashes. Deploys used
-`--optimize=false`. A fresh build that produces a different size or
+Run 2's signed uploads and run 3's pinned preflight digests are the
+same three code hashes. Deploys used `--optimize=false`. A fresh build that produces a different size or
 hash is a different artifact: it needs its own proof, and these
 records stay historical. Compare all three before trusting a rebuild;
 a clean checkout alone does not prove the comparison.
@@ -143,8 +204,43 @@ state read back unchanged); a Friendbot 403 on a bare user-agent; an
 unprepared asset transaction; a CLI deploy incompatibility; and one
 run stopped by an operator time bound after acceptance had landed.
 That stopped run is superseded only for completion, by run 2 — its
-outcome and cause stay on the record. Duplicate-settle and other
-refusals were live-state simulations, not included transactions.
+outcome and cause stay on the record. So do the safety attempts: a
+first stopped by its own new event check after 25 transactions (chain
+state correct, partial record partial, no proposal), and a second
+complete 27-transaction run whose keeper pass then stopped at the
+first TTL extension, known outcome, nothing included — after which
+the shared submit path was repaired and the client demonstrated once
+more as run 3 rather than carried on the earlier bytes.
+Duplicate-settle and other refusals were live-state simulations, not
+included transactions.
+
+## Tests and the budget bound, measured 2026-12-16
+
+`cargo test --locked` 45 (KaratBid 42, payout account 2, labelled
+mock 1); upgrade signer 5; real-WASM upgrade proof 4; migration proof
+7. Exact authorisation trees, one-event W binding, the classic M and
+plain seller routes in tests, TTL threshold equality (PROTOCOL30.md)
+and bound equality are in the contract suite. Budget, on the real
+built WASM under the untouched SDK default (100,000,000 CPU, 40 MiB):
+seven batches is the highest `settle_many` size that completes; eight
+and up stop in the SDK test harness authorisation snapshot on its
+shadow budget, after the metered work, so eight and sixteen are
+metered unlimited only and no network transaction size is claimed in
+either direction. The native-host table differs (eight completes
+there), which is why the real-WASM figure is the one quoted. Ranking a
+full 64-offer list and the pruning offer that walks every stored
+record both pass under that same default. Local host simulation with
+mock-all authorisation: network signatures, footprint declaration and
+transaction size are not modelled, and live limits are unmeasured.
+
+A no-cost CI workflow file ships at `ci/github-actions.yml` —
+offline judge check, Node calculator, Python self-tests on the hashed
+lock, locked cargo and signer tests, Stellar CLI 30.0.1 contract build
+with the three pins above, both proof scripts, no cache restored.
+Copy it to `.github/workflows/ci.yml` to enable it; it sits outside
+the workflow path because the connector integration used to publish
+this tree cannot write workflow files. CI has never run for this
+tree, and no CI run is claimed for it here.
 
 ## Bounds
 
@@ -157,10 +253,11 @@ after three stated deductions" is the exact phrase, because fees,
 assay differences, shipping or token restrictions outside those three
 deductions can change what a seller receives. Ranking is advisory and
 either party may decline. Testnet fee figures price no mainnet
-business. The mock seed goes stale for new lots at the earliest whole
-second 2026-12-17T08:03:51Z, subject to ledger close and no re-seed;
+business. Runs 1 and 2's mock seed goes stale for new lots at the earliest whole
+second 2026-12-17T08:03:51Z, run 3's reading at
+2026-12-17T11:24:41Z, each subject to ledger close and no re-seed;
 that does not invalidate a historical sale. Storage lifetimes and
-retention are the network's — TESTNET.md gives the ledger numbers, and
-no continuous uptime or restoration is promised. Local real-WASM
+retention are the network's — TESTNET.md gives the ledger numbers, one
+keeper pass is not continuous uptime, and no restoration is promised. Local real-WASM
 upgrade and migration proofs are local only; v1 has no migration
 function and no on-chain upgrade is claimed.

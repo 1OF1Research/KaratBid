@@ -4,11 +4,14 @@
 #
 #   sh scripts/judge-check.sh
 #
-# Scope, exactly: the three historical evidence files match the digests
+# Scope, exactly: the five historical evidence files match the digests
 # pinned in PROOF.md, the offline verifier and the captured-history
 # replay run on them, the verifier mutation self-test (20 refused
 # mutations per run) and three synthetic script self-tests pass.
-# A digest identifies a copy; it does not certify a network. This does
+# The verifier and replay cover the first two runs; the client-safety
+# journey and keeper pass are digest-pinned here only, with no
+# raw-receipt manifest claimed for them. A digest identifies a copy;
+# it does not certify a network. This does
 # not build the Rust contracts, compare a fresh build with the deployed
 # WASM, re-check testnet availability, or prove users or demand.
 # README.md, "Run it", separates those routes.
@@ -33,6 +36,10 @@ pinned = {
         "c3374678d3cc4f542ff9fc61ad596f9efed647de02fdb59fa33982859ce614f4",
     "evidence/2026-12-16/client-manifest.json":
         "08657d3e3053694e0994cb5f4960a77a2fdd5ad84571ddd2103f3f593c7ac527",
+    "evidence/2026-12-16/client-safety-journey.json":
+        "f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d",
+    "evidence/2026-12-16/keeper-pass.json":
+        "6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb",
 }
 for name, want in pinned.items():
     got = hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest()

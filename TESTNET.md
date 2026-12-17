@@ -235,12 +235,107 @@ refusing --wasm-hash; one run cut by an operator time bound after accept
 had landed (read back on chain, left incomplete; superseded only for
 completion by the complete client run above, with its outcome and
 cause kept here). Each fix is in the script with its measured reason.
-No successful keeper execution is evidenced: a 2026-12-16 review found
+No successful keeper execution was evidenced at that point (the later pass is below): a 2026-12-16 review found
 its WASM-hash selection did not match the client record's keys; the
 mapping is now explicit and fail-closed with self-tests, but no
-successful keeper run followed, so no
+successful keeper run followed then, so no
 availability, extension or restoration claim rests on the keeper, and
 the hand-run demo's other key shape is refused plainly, never
 converted. Quoted net after three stated deductions is the exact
 phrase throughout; the controlled difference is never a customer
 saving.
+
+## Client-safety run and keeper pass, 2026-12-16
+
+The client then gained the safety shape its docstring names: pinned
+testnet passphrase, RPC, Horizon and Friendbot with protocol 30 read
+from RPC and Horizon; pinned XAUM identifier, release WASM sizes and
+digests, CLI 30.0.1 and prerequisites validated in a read-only
+preflight before any key or Friendbot call, with dry run reporting the
+actual preflight separately from the plan; a dated, inspectable source
+record (`scripts/live-reference.sh`, unsigned simulation only, strict
+integers, unique CLI-printer fallback) re-validated against ledger time
+with setup time kept, never re-dated; both nets recomputed before
+funding, a tie or flipped order stopping the run explained; a new empty
+private directory outside the tree, 0700/0600, unrelated paths refused
+untouched; each contract uploaded, deployed and initialised
+consecutively with the whole config read back; built envelopes checked
+before signing for source, single operation, contract, function, exact
+arguments, authorisation tree including the nested TESTDOLLAR transfer,
+asset, destination, amount and fee bound; an incremental private journal
+with the expected hash before each send and the outcome after, uncertain
+sends reconciled by exact hash and never blindly retried, partial records
+preserved; committed ids and results read from metadata and state;
+balances before mint, after settlement and after withdrawal; the exact
+settle event, Sold/Settled, duplicate settle required to be
+`Error(Contract, #28)`; ML-DSA message, nonce, hash and one-day ETA
+checked, cancel read back empty with the nonce unchanged. Named limits:
+Friendbot chooses its own transaction, so its hash comes from its
+response; CLI-built Soroban resource data is fee-bounded, not re-derived
+field by field; v1 init is still a separate call, minimised and verified,
+not removed. Because behaviour changed, the client was demonstrated
+again, and the attempts stay on the record:
+
+- First safety attempt, price 368745400000 @1797462100, KaratBid
+  `CDWUUKXEXQQFIZDU6XPFQJDELHUR2X6LOH6JWG7SASL3R7BCTQRHLETV`, settle
+  `7e84bf19dda6e5e35d9075160774612df827c23a72f47cdb459aa2be64a6bc3f`
+  ledger 6287967: 25 transactions, then stopped by its own new event
+  check, whose first form expected the W strkey as the receiver topic.
+  The measured shape is the underlying payout contract in the topic and
+  the W id in the value; chain state was correct, the partial record
+  stands as partial, and no proposal was made in that run.
+- Second attempt completed 27 transactions (KaratBid
+  `CDJUB4WA53L7SN5QTZK45IS56VI3XXSN27Q6QTREQ65YJYEYILX3ZXJU`, settle
+  `d1315fb1035029bef6cd1ba8e2b25b5b1b6f8a293fd7e45e92ceb9a0d8106b3e`
+  ledger 6288001), and its keeper pass then stopped at the first TTL
+  extension: CLI `--build-only` left the extension unprepared at a
+  100-stroop fee and submission refused it, known outcome, nothing
+  included. The shared submit path now prepares extension and restore
+  operations too, so the client was demonstrated once more rather than
+  carried on the earlier bytes.
+
+The demonstrated run of the shipped client: 2026-12-16T23:30:03-23:33:20Z,
+$0, fresh controlled accounts, fresh dated source record read
+2026-12-16T23:30:03Z, price 370129300000 (3701.293 USD per XAUM token,
+8 decimals) @1797463480, labelled mock, TESTDOLLAR only, no mainnet
+write, 27 transactions. KaratBid
+`CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW`, mock
+`CCLUWDJCANHZOQ6NIL4VNBOAVZBQW3ES2NW6EQVSGHJBSG4Z4EOWHKZR`, payout
+`CDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W3K6H`, TESTDOLLAR
+`CCPUNXQM26RJGVR2CTX5WUSIYHB53OL3YB2Q56VW2UNSAYPRM65343KH`, W
+`WDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W2AAAAAAAAAAAAHT4O`.
+Reference 89249499914, nets A 79787024918 and B 81609539920, committed
+lot 1 and offers 1 and 2, best 2, settle
+`b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`
+ledger 6288063, exact event topics transfer, buyer B, underlying payout,
+TESTDOLLAR issuer, value amount 81609539920 and to_muxed_id 1; balances
+all zero before mint, payout 81609539920 and the rest zero after
+settlement, seller 81609539920 and the rest zero after withdrawal;
+duplicate settle `Error(Contract, #28)` in live-state simulation;
+ML-DSA proposal eta 1797550384 (ledger close plus 86400), nonce 0 to 1,
+cancelled, pending empty, nonce still 1, never executed. Public record:
+`evidence/2026-12-16/client-safety-journey.json` (15,172 bytes, SHA-256
+`f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d`),
+the journey record with its source record, hashes, read-backs and
+millisecond audit. `scripts/verify-journey.py` still names only the two
+earlier runs and their price, so no raw-receipt manifest is claimed for
+this run; its hashes stand for a collector that learns its name.
+
+One successful keeper pass followed on that same directory,
+2026-12-16T23:33:38-23:34:45Z, from a fresh dated source record (same
+oracle reading, 370129300000 @1797463480, read 2026-12-16T23:33:38Z,
+never re-dated): exactly the matching settle event verified and
+preserved, lifetimes read before and after, 11 entries extended to
+400000 ledgers (four instances, three code entries, lot, batch list,
+both offers; ledgers 6288074-6288084), the payout TESTDOLLAR balance
+entry already 518390 ledgers out and left alone, the KaratBid balance
+entry absent because KaratBid never held funds and recorded as absent,
+mock re-seeded `bff9c67df77244f42bcfc8e6ad78757b9788658a6ef36c9a7be2922b0dbafb25`
+ledger 6288085, lot, offers, config, owner, pending, nonce, balances and
+live reference read back. Mock instance lifetime 6408997 to 6688075 and
+TESTDOLLAR instance 6408995 to 6688077 are the entries that mattered.
+Record: `evidence/2026-12-16/keeper-pass.json` (7,988 bytes, SHA-256
+`6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb`).
+One dated pass, not an uptime promise; extension is not restoration,
+and the mock reading still goes stale 43200 seconds after its own
+timestamp for new lots. No users, pilot or demand follow from any of it.

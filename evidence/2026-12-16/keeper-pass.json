@@ -1,0 +1,230 @@
+{
+  "at_unix": 1797464019,
+  "status": "complete",
+  "source_record": {
+    "what": "dated unsigned read-only mainnet reference read; simulation only, no signing, no funds; USD per XAUM token at 8 decimals, never spot melt; never re-dated",
+    "oracle_id": "CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF",
+    "reference_token": "CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO",
+    "base": "USD",
+    "decimals": 8,
+    "resolution_secs": 43200,
+    "price_raw": 370129300000,
+    "price_timestamp": 1797463480,
+    "read_at_unix": 1797464018,
+    "read_at_utc": "2026-12-16T23:33:38Z",
+    "rpc_url": "https://mainnet.sorobanrpc.com",
+    "network_passphrase": "Public Global Stellar Network ; September 2015",
+    "simulation_source_account": "GASNOA72CECDUZ5GEUK6WFINSASEG6R3WYZB2DE2CGDU7YI7GC2QPSFX",
+    "simulation_source_bound": "any public mainnet account, simulation shape only; not a contact or counterparty",
+    "raw_cli_output": {
+      "base": "{\"Other\":\"USD\"}",
+      "decimals": "8",
+      "resolution": "43200",
+      "lastprice": "\u274c error: cannot print result Map(Some(ScMap(VecM([ScMapEntry { key: Symbol(ScSymbol(StringM(price))), val: I128(Int128Parts { hi: 0, lo: 370129300000 }) }, ScMapEntry { key: Symbol(ScSymbol(StringM(timestamp))), val: U64(1797463480) }])))): Missing Entry Sep40PriceData",
+      "lastprice_returncode": 1
+    }
+  },
+  "ledgers": 400000,
+  "transactions": {
+    "keeper-ttl-karatbid-instance": {
+      "hash": "5ab921cc564535ddd157523464172a81091f33314669d03f05b90723a3f57c82",
+      "ledger": 6288074,
+      "ledger_close_unix": 1797464024
+    },
+    "keeper-ttl-labelled_mock-instance": {
+      "hash": "b94b6e3b38c705714af1739f74c874d6022e2ec309a771c8c209b03527dae8af",
+      "ledger": 6288075,
+      "ledger_close_unix": 1797464029
+    },
+    "keeper-ttl-payout_account-instance": {
+      "hash": "c123ae802ce75ebe30cb16130f9ef7b0658dce6a690e84c63c3a3ef7eb233147",
+      "ledger": 6288076,
+      "ledger_close_unix": 1797464034
+    },
+    "keeper-ttl-testdollar-instance": {
+      "hash": "0e35bb0ddb95907027a4b7a1fdc9ca113a4743e86951fc7aa81792489bc2c4d6",
+      "ledger": 6288077,
+      "ledger_close_unix": 1797464039
+    },
+    "keeper-ttl-labelled_mock-code": {
+      "hash": "5b8651435bbee2be3e9240e8d22fb454664de887de8035272a8f0dd7c4fc527d",
+      "ledger": 6288078,
+      "ledger_close_unix": 1797464044
+    },
+    "keeper-ttl-payout_account-code": {
+      "hash": "6eeaaee532056fd8d402faa2cb99d9559736356c7da0566d19379562fbeb1eda",
+      "ledger": 6288079,
+      "ledger_close_unix": 1797464049
+    },
+    "keeper-ttl-karatbid-code": {
+      "hash": "687af24bd280890ae27865a5a99cb93a84cc3406ee6cfa1a9ab4f57e2a684ec8",
+      "ledger": 6288080,
+      "ledger_close_unix": 1797464054
+    },
+    "keeper-ttl-lot-1": {
+      "hash": "40002194b6c13b02035207523b918afaa4d97a56410baa7d39ce25cdac116adf",
+      "ledger": 6288081,
+      "ledger_close_unix": 1797464059
+    },
+    "keeper-ttl-batch-offers-1-0": {
+      "hash": "bc6c17cb0e606b53a8c5515e0da591ff6b644070a944949c7b9f18e111b31b36",
+      "ledger": 6288082,
+      "ledger_close_unix": 1797464064
+    },
+    "keeper-ttl-offer-1-refiner_a": {
+      "hash": "0c37fef840db5f785a0de637951ca13ceb9e1b694f9d32c6c81d7fc0b158fc06",
+      "ledger": 6288083,
+      "ledger_close_unix": 1797464069
+    },
+    "keeper-ttl-offer-2-refiner_b": {
+      "hash": "0ec47db4cfe2f11aec205d6e7075dc9f4946d46d2c2424fe113fb1bd5cea1b8e",
+      "ledger": 6288084,
+      "ledger_close_unix": 1797464074
+    },
+    "keeper-reseed-labelled-mock": {
+      "hash": "bff9c67df77244f42bcfc8e6ad78757b9788658a6ef36c9a7be2922b0dbafb25",
+      "ledger": 6288085,
+      "ledger_close_unix": 1797464079
+    }
+  },
+  "bound": "one dated keeper pass on the named testnet; extension is not restoration and this is not an uptime promise",
+  "settle_event": {
+    "topics": [
+      "transfer",
+      "GALHFH3SFM3JCIO5KCKIKCS5KMF5DFBAF5Y7P2XI2MTZRBRPE2UIJNRB",
+      "CDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W3K6H",
+      "TESTDOLLAR:GBAFMRUX4OCMIRDFI4KD6OJMEDA7ZANZGESOLMVEUVYOROKC2WEXBD7V"
+    ],
+    "value": {
+      "amount": 81609539920,
+      "to_muxed_id": 1
+    },
+    "ledger": 6288063,
+    "id": "0027007024940212224-0000000000"
+  },
+  "lifetimes_before": {
+    "latest_ledger": 6288073,
+    "entries": {
+      "karatbid-instance": 6688047,
+      "labelled_mock-instance": 6408997,
+      "payout_account-instance": 6688044,
+      "testdollar-instance": 6408995,
+      "labelled_mock-code": 6407194,
+      "payout_account-code": 6686250,
+      "karatbid-code": 6686252,
+      "lot-1": 6688052,
+      "batch-offers-1-0": 6688053,
+      "offer-1-refiner_a": 6688053,
+      "offer-2-refiner_b": 6688054,
+      "testdollar-balance-payout": 6806463,
+      "testdollar-balance-karatbid": null
+    }
+  },
+  "extended": [
+    "karatbid-instance",
+    "labelled_mock-instance",
+    "payout_account-instance",
+    "testdollar-instance",
+    "labelled_mock-code",
+    "payout_account-code",
+    "karatbid-code",
+    "lot-1",
+    "batch-offers-1-0",
+    "offer-1-refiner_a",
+    "offer-2-refiner_b"
+  ],
+  "not_extended": {
+    "testdollar-balance-payout": "already 518390 ledgers out",
+    "testdollar-balance-karatbid": "absent; KaratBid never held funds, no entry invented"
+  },
+  "lifetimes_after": {
+    "latest_ledger": 6288085,
+    "entries": {
+      "karatbid-instance": 6688074,
+      "labelled_mock-instance": 6688075,
+      "payout_account-instance": 6688076,
+      "testdollar-instance": 6688077,
+      "labelled_mock-code": 6688078,
+      "payout_account-code": 6688079,
+      "karatbid-code": 6688080,
+      "lot-1": 6688081,
+      "batch-offers-1-0": 6688082,
+      "offer-1-refiner_a": 6688083,
+      "offer-2-refiner_b": 6688084,
+      "testdollar-balance-payout": 6806463,
+      "testdollar-balance-karatbid": null
+    }
+  },
+  "live_reference": {
+    "price": "370129300000",
+    "timestamp": 1797463480
+  },
+  "lot_read_back": {
+    "batches": [
+      {
+        "accepted_offer": 2,
+        "gross_mg": 100000,
+        "karat": 18,
+        "reference": "89249499914",
+        "status": "Sold"
+      }
+    ],
+    "cancelled": false,
+    "created_at": 1797463914,
+    "expires_at": 1797550314,
+    "payout": "CDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W3K6H",
+    "payout_id": 1,
+    "payout_strkey": "WDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W2AAAAAAAAAAAAHT4O",
+    "seller": "GDNJU2DLQRNVZKENKP57ICQADJL6GB4UMXNER2P3X5ZEVXTFBAVGIME4",
+    "snapshot_price_raw": "370129300000",
+    "snapshot_timestamp": 1797463480
+  },
+  "offers_read_back": {
+    "1": {
+      "assay": "0",
+      "batch_index": 0,
+      "buyer": "GDL3MDIX7YHONBTNDTG7NZXEUKWTEGROADMAHYU6ME7RC4LJ64MP2HKT",
+      "expires_at": 1797550314,
+      "handling": "0",
+      "lot_id": 1,
+      "net": "79787024918",
+      "payout_bps": 9500,
+      "refining": "5000000000",
+      "status": "Live"
+    },
+    "2": {
+      "assay": "0",
+      "batch_index": 0,
+      "buyer": "GALHFH3SFM3JCIO5KCKIKCS5KMF5DFBAF5Y7P2XI2MTZRBRPE2UIJNRB",
+      "expires_at": 1797550314,
+      "handling": "0",
+      "lot_id": 1,
+      "net": "81609539920",
+      "payout_bps": 9200,
+      "refining": "500000000",
+      "status": "Settled"
+    }
+  },
+  "batch_offers": [
+    1,
+    2
+  ],
+  "config_read_back": {
+    "admin": "GBAFMRUX4OCMIRDFI4KD6OJMEDA7ZANZGESOLMVEUVYOROKC2WEXBD7V",
+    "max_age_secs": 43200,
+    "oracle": "CCLUWDJCANHZOQ6NIL4VNBOAVZBQW3ES2NW6EQVSGHJBSG4Z4EOWHKZR",
+    "reference_token": "CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO",
+    "settlement_token": "CCPUNXQM26RJGVR2CTX5WUSIYHB53OL3YB2Q56VW2UNSAYPRM65343KH"
+  },
+  "upgrade_pq_key_sha256": "3b034b9655c9302115a28e6b60b24924a51e30d498beb30f736cf66723350870",
+  "payout_owner": "GDNJU2DLQRNVZKENKP57ICQADJL6GB4UMXNER2P3X5ZEVXTFBAVGIME4",
+  "pending_upgrade": null,
+  "upgrade_nonce": 1,
+  "balances": {
+    "seller": 81609539920,
+    "refiner_a": 0,
+    "refiner_b": 0,
+    "payout": 0,
+    "karatbid": 0
+  }
+}

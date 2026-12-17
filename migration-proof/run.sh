@@ -20,6 +20,8 @@ check_release() {
   fi
 }
 trap check_release EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # Explicitly overridden, whatever the caller exported: variants share
 # this one dedicated target and can never land in the release directory.
 export CARGO_TARGET_DIR="$ROOT/target/migration-proof-build"
@@ -37,9 +39,21 @@ cp "$CARGO_TARGET_DIR/wasm32v1-none/release/karatbid.wasm" "$OUT/v1.wasm"
 for v in added renamed retyped removed migrating; do
   SRC="$ROOT/target/migration-variant-src"
   rm -rf "$SRC"; mkdir -p "$SRC"
-  (cd "$ROOT" && tar cf - --exclude=./target --exclude=./.git --exclude=./upgrade-proof \
-    --exclude=./migration-proof --exclude='*/test_snapshots' .) | (cd "$SRC" && tar xf -)
+  # Only the tracked inputs the build reads, through an intermediate
+  # archive so a copy fault on either side stops the proof.
+  INPUTS="Cargo.toml Cargo.lock rust-toolchain.toml contracts tools"
+  COPY_TAR="$ROOT/target/migration-variant-src.tar"
+  (cd "$ROOT" && tar cf "$COPY_TAR" --exclude='*/test_snapshots' --exclude='*/target' $INPUTS)
+  (cd "$SRC" && tar xf "$COPY_TAR")
+  rm -f "$COPY_TAR"
   python3 "$ROOT/migration-proof/variants.py" "$SRC/contracts/karatbid/src/lib.rs" "$v"
+  # Exact expected diff: the one contract source, nothing else.
+  CHANGED=$(for p in $INPUTS; do
+    diff -rq --exclude=test_snapshots --exclude=target "$ROOT/$p" "$SRC/$p" || true
+  done)
+  [ "$(printf '%s\n' "$CHANGED" | grep -c .)" -eq 1 ] &&
+    case "$CHANGED" in *contracts/karatbid/src/lib.rs*) true;; *) false;; esac || {
+    echo "$v changed more than the contract source: $CHANGED" >&2; exit 1; }
   (cd "$SRC" && cargo clean -q -p karatbid --target wasm32v1-none --release && "$STELLAR" contract build --package karatbid)
   cp "$CARGO_TARGET_DIR/wasm32v1-none/release/karatbid.wasm" "$OUT/$v.wasm"
   cmp -s "$OUT/v1.wasm" "$OUT/$v.wasm" && { echo "$v WASM identical to v1" >&2; exit 1; } || true
