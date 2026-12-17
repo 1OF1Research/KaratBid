@@ -729,9 +729,11 @@ fn seller_may_accept_a_worse_live_offer_and_lapse_cancel_is_two_step() {
 #[test]
 fn sixteen_batches_logic_and_default_budget_bound() {
     // Measured bound 2026-12-16: settling 16 accepted batches in one
-    // call exceeds the SDK default local budget in authorisation, so
-    // the maximum is NOT claimed callable. Logic is checked with an
-    // unlimited local budget; live limits remain unmeasured.
+    // call stops in the SDK test harness under the default local budget
+    // (the should_panic test below; a harness stop, not a contract or
+    // transaction error), so the maximum is NOT claimed callable. Logic
+    // is checked with an unlimited local budget; live limits remain
+    // unmeasured.
     let r = rig();
     let mut batches = vec![&r.env];
     for _ in 0..16 { batches.push_back(BatchInput { karat: 18, gross_mg: 10_000 }); }
@@ -1292,18 +1294,25 @@ fn measured_settle_and_full_list_costs_with_their_bound() {
     //   settle 8: cpu 6,087,190 mem 1,590,896 res 5,672,875, 27 writes
     //   settle 16, unlimited only: cpu 15,627,155 mem 4,079,780
     //     res 14,889,976 insn, 51 writes, 13,592 write bytes
-    // Eight is the highest size that completes under the untouched
-    // default, with about 93.9M CPU and 40.3MB of the default budget
-    // to spare on the metered side. Nine and up stop in the SDK test
-    // harness itself (the next test): the host's authorisation
-    // snapshot runs on a shadow budget and refuses before the call
-    // can report, so the default-budget ceiling measured here is a
-    // harness bound, not proof about a network transaction. Bounds
-    // below are loose regression rails around the measured figures;
-    // entry counts are exact, because storage shape should not drift.
+    // Sizes actually tested in this shipped file, no more: 1, 2, 4 and
+    // 8 under the untouched default, 16 with limits removed, and 16
+    // under the default in the should_panic test below. Sizes 3, 5, 6, 7
+    // and 9 to 15 are not run here, so eight is the largest default size
+    // demonstrated, never a proven ceiling, and no default failure is
+    // claimed at any size but 16. That stop is the SDK test harness
+    // itself: the host's authorisation snapshot runs on a shadow budget
+    // and panics with ExceededLimit, which is a different thing from a
+    // contract error returned by a transaction (checked at the end of
+    // this test) and no proof about a network transaction. Bounds below
+    // are loose regression rails around the measured figures; entry
+    // counts are exact, because storage shape should not drift.
+    let rows = [(1u32, 6u32, 2_000_000u64), (2, 9, 3_000_000),
+                (4, 15, 6_000_000), (8, 27, 13_000_000)];
+    assert_eq!(rows.map(|(n, _, _)| n), [1, 2, 4, 8], "default sizes actually tested");
+    std::println!("native settle sizes actually tested: default [1, 2, 4, 8], \
+                   unlimited [16], default harness panic [16] only");
     let mut previous = 0u64;
-    for (n, writes, cpu_rail) in [(1u32, 6u32, 2_000_000u64), (2, 9, 3_000_000),
-                                  (4, 15, 6_000_000), (8, 27, 13_000_000)] {
+    for (n, writes, cpu_rail) in rows {
         let (cpu, mem, res) = settle_cost(n, false);
         std::println!("settle n={n} default cpu={cpu} mem={mem} resources={res:?}");
         assert_eq!(res.write_entries, writes, "n={n}");
@@ -1342,6 +1351,21 @@ fn measured_settle_and_full_list_costs_with_their_bound() {
     assert!(cpu < 9_000_000, "prune 64 cpu {cpu}");
     assert_eq!(r.client.batch_offers(&id, &0).len(), 1);
     assert_eq!(r.client.best_offer(&id, &0), fresh);
+
+    // A transaction failure is a contract error returned to the caller,
+    // on this same rig, not a harness panic: empty and over-count
+    // settle_many and a duplicate id each come back named, and state
+    // stands where it was. The ExceededLimit panic in the next test is
+    // the SDK harness, and the two are never read as one bound.
+    assert_eq!(r.client.try_settle_many(&vec![&r.env]), Err(Ok(Error::BadSettleCount)));
+    let mut seventeen = vec![&r.env];
+    for i in 1..=17u64 { seventeen.push_back(i); }
+    assert_eq!(r.client.try_settle_many(&seventeen), Err(Ok(Error::BadSettleCount)));
+    assert_eq!(
+        r.client.try_settle_many(&vec![&r.env, fresh, fresh]),
+        Err(Ok(Error::DuplicateOfferInBatch))
+    );
+    assert_eq!(r.client.best_offer(&id, &0), fresh, "a refused call moved state");
 }
 
 #[test]
@@ -1349,11 +1373,13 @@ fn measured_settle_and_full_list_costs_with_their_bound() {
 fn sixteen_under_the_sdk_default_stops_in_the_test_harness() {
     // Kept as a measured bound, not hidden: if a future locked SDK
     // lets this complete, this test fails and the table above gets
-    // remeasured instead of quoting a stale ceiling. Nine batches
-    // stop the same way (checked 2026-12-16, one process per size);
-    // eight completes. The panic is the host authorisation snapshot
-    // on its shadow budget, after the metered work, so no network
-    // size is claimed from it in either direction.
+    // remeasured instead of quoting a stale bound. This shipped test
+    // runs size 16 under the default only; sizes 9 to 15 under the
+    // default are not run in this file and no failure is claimed for
+    // them. The panic is the SDK test harness (the host authorisation
+    // snapshot on its shadow budget), not a contract error and not a
+    // failed network transaction, so no network size is claimed from
+    // it in either direction.
     let _ = settle_cost(16, false);
 }
 

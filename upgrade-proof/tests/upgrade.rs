@@ -263,18 +263,30 @@ fn real_wasm_settle_costs_measured() {
     //   n=8 unlimited cpu 8,407,589 res 7,985,041, 27 writes, 7,288 B
     //   n=16 unlimited cpu 20,221,142 mem 5,495,679 res 19,475,525
     //     insn, 51 writes, 13,592 write bytes, 3,776 event bytes
-    // Seven is the highest size that completes under the untouched SDK
-    // default (100M CPU, 40 MiB), about 92.7M CPU to spare on the
-    // metered side; eight stops in the SDK test harness authorisation
-    // snapshot on its shadow budget, the same harness bound the native
-    // table names, so eight and sixteen are metered unlimited and no
-    // network size is read off either bound. Entry counts exact,
-    // costs on loose regression rails.
-    for (n, unlimited, writes, cpu_rail) in [
+    // Sizes actually tested in this shipped file, no more: 1, 2, 4 and
+    // 7 under the untouched SDK default (100M CPU, 40 MiB), 8 and 16
+    // with limits removed. No size is run under the default here to a
+    // failure, and sizes 3, 5, 6 and 9 to 15 are not run at all, so
+    // seven is the largest default size demonstrated in this harness,
+    // never a proven ceiling, and this loop shows no default failure at
+    // 8, 16 or any size between. The native table's size-16 default
+    // stop is an SDK harness panic, a different thing from a contract
+    // error returned by a transaction (checked below on the real WASM);
+    // no network size is read off either. Entry counts exact, costs on
+    // loose regression rails.
+    let rows = [
         (1u32, false, 6u32, 3_000_000u64), (2, false, 9, 5_000_000),
         (4, false, 15, 9_000_000), (7, false, 24, 15_000_000),
         (8, true, 27, 17_000_000), (16, true, 51, 41_000_000),
-    ] {
+    ];
+    assert_eq!(
+        rows.map(|(n, unlimited, _, _)| (n, unlimited)),
+        [(1, false), (2, false), (4, false), (7, false), (8, true), (16, true)],
+        "real-WASM sizes actually tested, with their budget"
+    );
+    std::println!("wasm settle sizes actually tested: default [1, 2, 4, 7], \
+                   unlimited [8, 16], no default failure size in this file");
+    for (n, unlimited, writes, cpu_rail) in rows {
         let r = rig();
         let mut batches = vec![&r.env];
         for _ in 0..n {
@@ -341,5 +353,18 @@ fn real_wasm_settle_costs_measured() {
         r.env.cost_estimate().resources()
     );
     assert!(r.env.cost_estimate().budget().cpu_instruction_cost() < 14_000_000);
+    assert_eq!(r.client.batch_offers(&id, &0), vec![&r.env, fresh]);
+
+    // A transaction failure on the real WASM is a contract error returned
+    // to the caller, not an SDK harness panic: empty and over-count
+    // settle_many and a duplicate id come back named, state unmoved.
+    assert_eq!(r.client.try_settle_many(&vec![&r.env]), Err(Ok(Error::BadSettleCount)));
+    let mut seventeen = vec![&r.env];
+    for i in 1..=17u64 { seventeen.push_back(i); }
+    assert_eq!(r.client.try_settle_many(&seventeen), Err(Ok(Error::BadSettleCount)));
+    assert_eq!(
+        r.client.try_settle_many(&vec![&r.env, fresh, fresh]),
+        Err(Ok(Error::DuplicateOfferInBatch))
+    );
     assert_eq!(r.client.batch_offers(&id, &0), vec![&r.env, fresh]);
 }

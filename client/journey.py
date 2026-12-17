@@ -57,13 +57,17 @@ call, so the interval is minimised and verified, not removed.
 
 Demonstrated 2026-12-16 in complete fresh controlled testnet runs
 (TESTNET.md names which bytes ran which run); earlier failed attempts are
-recorded there too.
+recorded there too. Honest boundary for later edits: the raw-reference
+re-parse, chronology and skew bounds, fee/operation bound helper, journal
+reconciliation and missing-history naming added after run 3 are covered by
+the local self-tests below only. Run 3 did not demonstrate that changed
+behaviour, and no later chain run is claimed here.
 
 Prerequisites: stellar CLI 30.0.1, cargo, Python 3.10+ with
 client/requirements.txt, and `stellar contract build` already run to the
 pinned release digests below.
 """
-import argparse, datetime, hashlib, json, os, re, secrets, shutil, subprocess
+import argparse, datetime, hashlib, importlib.util, json, os, re, secrets, shutil, subprocess
 import sys, time, urllib.request
 from pathlib import Path
 
@@ -190,9 +194,131 @@ def write_private(path, text):
     os.replace(tmp, path)
 
 
+def _reference_parser():
+    """Load scripts/live-reference-check.py itself, hyphen and all, so the
+    client re-runs the producer's parser rather than a second copy of it."""
+    path = ROOT / "scripts/live-reference-check.py"
+    spec = importlib.util.spec_from_file_location("karatbid_live_reference_check", path)
+    if spec is None or spec.loader is None:
+        raise Stop(f"cannot load the raw reference parser at {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_fee_operation_bounds(fee, operation_count, label):
+    """One operation, a positive fee inside the named bound, strict types.
+    A boolean or float fee is not an integer fee here."""
+    if isinstance(fee, bool) or not isinstance(fee, int) or \
+            isinstance(operation_count, bool) or not isinstance(operation_count, int):
+        raise Stop(f"{label}: fee or operation count is mistyped")
+    if operation_count != 1:
+        raise Stop(f"{label}: {operation_count} operations, not one")
+    if not 0 < fee <= FEE_BOUND_STROOPS:
+        raise Stop(f"{label}: fee {fee} stroops outside the {FEE_BOUND_STROOPS} bound")
+    return fee
+
+
+def select_settle_event(events, tx_hash):
+    """Exactly the matching retained event, with the gaps kept apart:
+    missing history is not a mismatch, and neither is guessed around."""
+    mine = [e for e in (events or []) if getattr(e, "transaction_hash", None) == tx_hash]
+    if not mine:
+        raise Stop("missing event history: no retained token event for the settle "
+                   "transaction; expired or unretained history is a named gap, "
+                   "not proof the historical receipt changed, and no state is "
+                   "inferred from it")
+    if len(mine) != 1:
+        raise Stop(f"contradictory event history: {len(mine)} retained token events "
+                   "for the settle transaction, not one")
+    return mine[0]
+
+
+def read_journal(path):
+    entries = []
+    for number, line in enumerate(Path(path).read_text().splitlines(), 1):
+        if not line.strip():
+            raise Stop(f"journal line {number} is empty; a partial journal is not reconciled")
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError as e:
+            raise Stop(f"journal line {number} is not JSON ({e}); stopping") from e
+        if not isinstance(entry, dict) or not isinstance(entry.get("event"), str):
+            raise Stop(f"journal line {number} is not a named journal event")
+        entries.append(entry)
+    return entries
+
+
+def reconcile_journal(entries, session=None, transactions=None):
+    """Every journalled transaction intent has exactly one known end.
+
+    An intent with no outcome, or an uncertain send with no outcome, is an
+    interruption or unknown outcome: it stops fresh writes until the exact
+    hash is reconciled, and it is never blindly retried. A refused
+    submission and an on-chain outcome are different terminal records.
+    When ``transactions`` is given, the successful outcomes of the named
+    session must be exactly that label-to-hash set (Friendbot, whose hash
+    the service chooses, is journalled separately and excluded by callers).
+    """
+    intents, terminal = {}, {}
+    for entry in entries:
+        kind = entry.get("event")
+        if kind == "tx_intent":
+            tx_hash, label = entry.get("expected_hash"), entry.get("label")
+            if not isinstance(label, str) or not label or \
+                    not isinstance(tx_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", tx_hash):
+                raise Stop("journal transaction intent is missing its label or exact hash")
+            if tx_hash in intents:
+                raise Stop(f"journal repeats transaction intent {tx_hash}")
+            intents[tx_hash] = entry
+        elif kind in ("tx_outcome", "tx_refused"):
+            tx_hash = entry.get("hash") if kind == "tx_outcome" else entry.get("expected_hash")
+            if tx_hash not in intents:
+                raise Stop(f"journal {kind} has no earlier intent for {tx_hash!r}")
+            if tx_hash in terminal:
+                raise Stop(f"journal gives {tx_hash} more than one terminal record")
+            if entry.get("label") != intents[tx_hash]["label"]:
+                raise Stop(f"journal terminal label moved for {tx_hash}")
+            if kind == "tx_outcome" and entry.get("status") not in ("SUCCESS", "FAILED"):
+                raise Stop(f"journal outcome for {tx_hash} is not a known status")
+            terminal[tx_hash] = entry
+        elif kind == "tx_send_uncertain":
+            if entry.get("expected_hash") not in intents:
+                raise Stop("journal uncertain send has no earlier intent")
+    unresolved = [intents[h]["label"] for h in intents if h not in terminal]
+    if unresolved:
+        raise Stop("unresolved journal intent(s) " + ", ".join(sorted(unresolved)) +
+                   ": an interruption or unknown outcome is reconciled by its exact "
+                   "hash before any fresh write; not retrying")
+    if transactions is not None:
+        successful = {intents[h]["label"]: h for h, e in terminal.items()
+                      if e.get("event") == "tx_outcome" and e.get("status") == "SUCCESS"
+                      and (session is None or intents[h].get("session") == session)}
+        recorded = {label: tx.get("hash") if isinstance(tx, dict) else None
+                    for label, tx in transactions.items()}
+        if successful != recorded:
+            raise Stop(f"journal successful outcomes {successful} are not the recorded "
+                       f"transactions {recorded}")
+    return {"intents": len(intents), "terminal": len(terminal),
+            "successful": sum(1 for e in terminal.values()
+                              if e.get("event") == "tx_outcome"
+                              and e.get("status") == "SUCCESS")}
+
+
 def validate_source_record(data, ledger_time=None):
-    """The dated record scripts/live-reference.sh prints, re-validated
-    whole. Against ledger time when given, with setup time left over."""
+    """The dated record scripts/live-reference.sh prints, re-validated whole.
+
+    The producer's own raw parser (scripts/live-reference-check.py) is
+    re-run on the retained raw CLI output, and every value it derives --
+    USD base, 8 decimals, resolution, price and observation timestamp --
+    must equal the declared field. Empty, stale, contradictory or mistyped
+    raw output is refused, as are declared integers carried as strings,
+    booleans or floats. Chronology is explicit: the observation may be at
+    most MAX_FUTURE_SKEW ahead of the read, the read at most that skew
+    ahead of ledger time, the observation inside MAX_AGE_SECS at the read,
+    and against ledger time inside the bound with setup time left over.
+    Consistency of a saved read still cannot authenticate a mock seed.
+    """
     if not isinstance(data, dict):
         raise Stop("source record is not a JSON object")
     want = {"oracle_id": ORACLE_ID, "reference_token": REFERENCE_TOKEN,
@@ -201,22 +327,59 @@ def validate_source_record(data, ledger_time=None):
     for key, value in want.items():
         if data.get(key) != value:
             raise Stop(f"source record {key} is {data.get(key)!r}, not the pinned {value!r}")
-    if strict_int(data.get("decimals"), "decimals") != 8 or \
-            not isinstance(data.get("decimals"), int):
+    for key in ("decimals", "resolution_secs", "price_raw", "price_timestamp",
+                "read_at_unix"):
+        if isinstance(data.get(key), bool) or not isinstance(data.get(key), int):
+            raise Stop(f"source record {key} is not a declared integer: {data.get(key)!r}")
+    if data["decimals"] != 8:
         raise Stop("source record decimals are not the integer 8")
-    resolution = strict_int(data.get("resolution_secs"), "resolution_secs")
-    if not isinstance(data.get("resolution_secs"), int) or resolution <= 0:
+    resolution, price = data["resolution_secs"], data["price_raw"]
+    ts, read_at = data["price_timestamp"], data["read_at_unix"]
+    if resolution <= 0:
         raise Stop("source record resolution is not a positive integer")
-    price = strict_int(data.get("price_raw"), "price_raw")
-    ts = strict_int(data.get("price_timestamp"), "price_timestamp")
-    read_at = strict_int(data.get("read_at_unix"), "read_at_unix")
     if not 0 < price <= MAX_PRICE_RAW:
         raise Stop("source record price outside the contract range")
     if ts <= 0 or read_at <= 0:
         raise Stop("source record timestamp or read time is zero")
-    if not isinstance(data.get("raw_cli_output"), dict):
-        raise Stop("source record carries no raw CLI output to inspect")
+    if "read_at_utc" in data and data["read_at_utc"] != datetime.datetime.fromtimestamp(
+            read_at, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"):
+        raise Stop("source record read_at_utc does not name read_at_unix")
+    if "simulation_source_account" in data and not re.fullmatch(
+            r"G[A-Z2-7]{55}", data["simulation_source_account"] or ""):
+        raise Stop("source record simulation source is not a public account id")
+    raw = data.get("raw_cli_output")
+    if not isinstance(raw, dict) or set(raw) != {"base", "decimals", "resolution",
+                                                 "lastprice", "lastprice_returncode"}:
+        raise Stop("source record raw CLI output is empty, partial or carries "
+                   "unexpected fields")
+    if not all(isinstance(raw[k], str) and raw[k].strip()
+               for k in ("base", "decimals", "resolution", "lastprice")) or \
+            isinstance(raw["lastprice_returncode"], bool) or \
+            not isinstance(raw["lastprice_returncode"], int):
+        raise Stop("source record raw CLI output is empty or mistyped")
+    try:
+        parsed_price, parsed_ts, parsed_resolution = _reference_parser().validate(
+            raw["base"], raw["decimals"], raw["resolution"], raw["lastprice"],
+            raw["lastprice_returncode"], read_at, MAX_AGE_SECS)
+    except SystemExit as e:
+        raise Stop(f"raw reference output refused on re-parse: {e}") from e
+    if (parsed_price, parsed_ts, parsed_resolution) != (price, ts, resolution):
+        raise Stop(f"declared price/timestamp/resolution {(price, ts, resolution)} "
+                   f"contradict the re-parsed raw output "
+                   f"{(parsed_price, parsed_ts, parsed_resolution)}")
+    # The parser has already bound observation against read (skew and age);
+    # name the same chronology here so a reader need not chase it.
+    if ts > read_at + MAX_FUTURE_SKEW or read_at - ts > MAX_AGE_SECS:
+        raise Stop("observation and read times are out of chronology")
     if ledger_time is not None:
+        if isinstance(ledger_time, bool) or not isinstance(ledger_time, int):
+            raise Stop("ledger time is not an integer")
+        if read_at > ledger_time + MAX_FUTURE_SKEW:
+            raise Stop(f"read time {read_at} is more than {MAX_FUTURE_SKEW}s ahead "
+                       f"of ledger time {ledger_time}")
+        if ledger_time - read_at > MAX_AGE_SECS:
+            raise Stop(f"source record was read {ledger_time - read_at}s before ledger "
+                       "time; take a fresh dated read, never re-date this one")
         if ts > ledger_time + MAX_FUTURE_SKEW:
             raise Stop(f"price timestamp {ts} is more than {MAX_FUTURE_SKEW}s ahead "
                        f"of ledger time {ledger_time}")
@@ -226,7 +389,6 @@ def validate_source_record(data, ledger_time=None):
                        "Take a fresh dated read; never re-date this one")
     return {**data, "price_raw": price, "price_timestamp": ts,
             "resolution_secs": resolution, "read_at_unix": read_at}
-
 
 def intended_nets(price_raw):
     """Both nets and the ordering, before funding. A genuine new price can
@@ -445,6 +607,7 @@ class Journey:
             num_retries=0, request_timeout=30, post_timeout=30.0))
         self.keys = {}          # name -> Keypair; secrets never printed
         self.journal_path = None
+        self.journal_session = secrets.token_hex(8)
         self.record_path = None
         self.record = {"network_passphrase": cfg.network_passphrase,
                        "rpc_url": cfg.rpc_url, "status": "incomplete",
@@ -459,7 +622,8 @@ class Journey:
         fd = os.open(self.journal_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "a") as f:
-            f.write(json.dumps({"at_unix": int(time.time()), "event": event, **fields}) + "\n")
+            f.write(json.dumps({"at_unix": int(time.time()), "session": self.journal_session,
+                                "event": event, **fields}) + "\n")
             f.flush()
             os.fsync(f.fileno())
 
@@ -484,10 +648,7 @@ class Journey:
         tx = env.transaction
         if tx.source.account_id != self.keys[source].public_key:
             raise Stop(f"{label}: envelope source is not this run's {source}")
-        if len(tx.operations) != 1:
-            raise Stop(f"{label}: {len(tx.operations)} operations, not one")
-        if not 0 < tx.fee <= FEE_BOUND_STROOPS:
-            raise Stop(f"{label}: fee {tx.fee} stroops outside the {FEE_BOUND_STROOPS} bound")
+        check_fee_operation_bounds(tx.fee, len(tx.operations), label)
         if expect is None:
             return {"fee_stroops": tx.fee, "intent": "source, one operation, fee bound"}
         op, kind = tx.operations[0], expect["kind"]
@@ -569,6 +730,8 @@ class Journey:
         from stellar_sdk import (Address, ExtendFootprintTTL, InvokeHostFunction,
                                  RestoreFootprint, TransactionEnvelope, xdr)
         from stellar_sdk.auth import authorize_entry
+        if self.journal_path is not None and Path(self.journal_path).exists():
+            reconcile_journal(read_journal(self.journal_path))
         env = TransactionEnvelope.from_xdr(envelope_xdr.strip(), self.cfg.network_passphrase)
         if any(isinstance(op, (InvokeHostFunction, ExtendFootprintTTL, RestoreFootprint))
                for op in env.transaction.operations):
@@ -928,10 +1091,7 @@ class Journey:
         events = self.server.get_events(
             start_ledger=settle_tx["ledger"], end_ledger=settle_tx["ledger"] + 1,
             filters=[EventFilter(contract_ids=[dollar])]).events or []
-        mine = [e for e in events if e.transaction_hash == settle_tx["hash"]]
-        if len(mine) != 1:
-            raise Stop(f"{len(mine)} token events for the settle transaction, not one")
-        event = mine[0]
+        event = select_settle_event(events, settle_tx["hash"])
         topics = [decode_scval(t) for t in event.topic]
         value = decode_scval(event.value)
         if event.contract_id != dollar or event.ledger != settle_tx["ledger"] or \
@@ -979,6 +1139,10 @@ class Journey:
             "duplicate_settle": "Error(Contract, #28) in live-state simulation; "
                                 "a simulation, not an included transaction",
             "lot_read_back": lot, "offer_b_read_back": offer_b})
+        self.record["journal_reconciliation"] = reconcile_journal(
+            read_journal(self.journal_path), session=self.journal_session,
+            transactions={k: v for k, v in self.record["transactions"].items()
+                          if not k.startswith("friendbot-")})
         self.save_record()
         hashes = [t["hash"] for t in self.record["transactions"].values()]
         try:
@@ -1011,22 +1175,100 @@ def self_test():
             strict_int(bad, "x"); raise AssertionError(f"strict_int took {bad!r}")
         except Stop:
             pass
-    record = {"oracle_id": ORACLE_ID, "reference_token": REFERENCE_TOKEN, "base": "USD",
-              "decimals": 8, "resolution_secs": 43_200, "price_raw": 367_369_500_000,
-              "price_timestamp": 1_797_499_000, "read_at_unix": 1_797_500_000,
-              "rpc_url": REFERENCE_RPC_URL, "network_passphrase": PUBLIC_PASSPHRASE,
-              "raw_cli_output": {}}
+    def source_record(price=367_369_500_000, ts=1_797_499_000, read=1_797_500_000,
+                      resolution=43_200):
+        return {"oracle_id": ORACLE_ID, "reference_token": REFERENCE_TOKEN, "base": "USD",
+                "decimals": 8, "resolution_secs": resolution, "price_raw": price,
+                "price_timestamp": ts, "read_at_unix": read,
+                "read_at_utc": datetime.datetime.fromtimestamp(
+                    read, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "rpc_url": REFERENCE_RPC_URL, "network_passphrase": PUBLIC_PASSPHRASE,
+                "raw_cli_output": {
+                    "base": '{"Other": "USD"}', "decimals": "8",
+                    "resolution": str(resolution),
+                    "lastprice": json.dumps({"price": str(price), "timestamp": ts}),
+                    "lastprice_returncode": 0}}
+    record = source_record()
     assert validate_source_record(record, 1_797_500_000)["price_raw"] == 367_369_500_000
+    # Every variation a review reproduced, plus its neighbours: empty raw
+    # output, a declared price one unit from the raw bytes, read time 1,
+    # stale, contradictory and mistyped fields. One change per case.
     for broken in ({**record, "price_raw": True}, {**record, "price_raw": 1.8},
+                   {**record, "price_raw": "367369500000"},
                    {**record, "resolution_secs": True}, {**record, "base": "EUR"},
                    {**record, "oracle_id": REFERENCE_TOKEN},
-                   {**record, "price_timestamp": 1_797_500_301},       # too far ahead
-                   {**record, "price_timestamp": 1_797_500_000 - 43_200 + 899}):
+                   {**record, "raw_cli_output": {}},
+                   {**record, "raw_cli_output": {**record["raw_cli_output"], "lastprice": ""}},
+                   {**record, "raw_cli_output": {**record["raw_cli_output"],
+                                                 "lastprice_returncode": True}},
+                   {**record, "raw_cli_output": {**record["raw_cli_output"], "extra": "x"}},
+                   {**record, "price_raw": record["price_raw"] + 1},
+                   {**record, "price_timestamp": record["price_timestamp"] + 1},
+                   {**record, "resolution_secs": 43_201},
+                   {**record, "read_at_unix": 1, "read_at_utc": "1970-01-01T00:00:01Z"},
+                   {**record, "read_at_utc": "2001-01-01T00:00:00Z"},
+                   source_record(ts=1_797_500_301),              # ahead of the read
+                   source_record(ts=1_797_500_000 - 43_201),     # stale at the read
+                   source_record(ts=1_797_500_000 - 43_200 + 899),  # no setup room
+                   source_record(read=1_797_500_301, ts=1_797_500_000)):  # read ahead of ledger
         try:
             validate_source_record(broken, 1_797_500_000)
             raise AssertionError(f"source record accepted {broken}")
         except Stop:
             pass
+    # Fee and operation bounds, strict types included.
+    assert check_fee_operation_bounds(FEE_BOUND_STROOPS, 1, "x") == FEE_BOUND_STROOPS
+    for fee, count in ((0, 1), (-1, 1), (FEE_BOUND_STROOPS + 1, 1), (100, 0),
+                       (100, 2), (True, 1), (100.0, 1), (100, True)):
+        try:
+            check_fee_operation_bounds(fee, count, "x")
+            raise AssertionError(f"fee/operation bound took {(fee, count)}")
+        except Stop:
+            pass
+    # Journal reconciliation: interruption and unknown outcomes simulated
+    # locally, no chain anywhere near it.
+    h1, h2 = "a" * 64, "b" * 64
+    intent = {"event": "tx_intent", "session": "s1", "label": "settle", "expected_hash": h1}
+    outcome = {"event": "tx_outcome", "session": "s1", "label": "settle",
+               "hash": h1, "status": "SUCCESS", "ledger": 7}
+    assert reconcile_journal([intent, outcome], session="s1",
+                             transactions={"settle": {"hash": h1}})["successful"] == 1
+    assert reconcile_journal([intent, {"event": "tx_send_uncertain", "label": "settle",
+                                       "expected_hash": h1}, outcome])["terminal"] == 1
+    assert reconcile_journal([intent, {"event": "tx_refused", "label": "settle",
+                                       "expected_hash": h1}])["successful"] == 0
+    for broken_journal in (
+            [intent],                                        # interrupted after intent
+            [intent, {"event": "tx_send_uncertain", "label": "settle",
+                      "expected_hash": h1}],                 # unknown outcome
+            [outcome],                                       # outcome, no intent
+            [intent, intent],                                # repeated hash
+            [intent, outcome, outcome],                      # two endings
+            [intent, {**outcome, "label": "withdraw"}],
+            [intent, {**outcome, "status": "NOT_FOUND"}],
+            [{**intent, "expected_hash": "short"}]):
+        try:
+            reconcile_journal(broken_journal)
+            raise AssertionError(f"journal accepted {broken_journal}")
+        except Stop:
+            pass
+    try:  # a recorded transaction the journal never saw succeed
+        reconcile_journal([intent, outcome], session="s1",
+                          transactions={"settle": {"hash": h1}, "extra": {"hash": h2}})
+        raise AssertionError("unreconciled recorded transaction accepted")
+    except Stop:
+        pass
+    # Missing event history is its own named gap, never a mismatch.
+    import types
+    ev = types.SimpleNamespace(transaction_hash=h1)
+    assert select_settle_event([ev], h1) is ev
+    for events, word in (([], "missing"), ([types.SimpleNamespace(transaction_hash=h2)], "missing"),
+                         ([ev, ev], "contradictory")):
+        try:
+            select_settle_event(events, h1)
+            raise AssertionError("event history gap accepted")
+        except Stop as e:
+            assert word in str(e), e
     assert intended_nets(367_369_500_000)[1]["refiner_b"] == 80_997_305_471
     for price in (622_069_536_000, 900_000_000_000):   # tie region and flipped
         try:
@@ -1072,6 +1314,8 @@ def self_test():
     except Stop:
         pass
     try:
+        from importlib.metadata import version as _pkg_version
+        assert _pkg_version("stellar-sdk") == SDK_VERSION, _pkg_version("stellar-sdk")
         from stellar_sdk import scval
         value = scval.to_map({scval.to_symbol("to_muxed_id"): scval.to_uint64(7),
                               scval.to_symbol("amount"): scval.to_int128(5)})
@@ -1079,12 +1323,17 @@ def self_test():
         assert decode_scval(value) == {"amount": 5, "to_muxed_id": 7}
         sdk = "stellar-sdk event and argument shapes checked"
     except ImportError:
+        if os.environ.get("KARATBID_REQUIRE_SDK") == "1":
+            raise Stop("KARATBID_REQUIRE_SDK=1 and stellar-sdk is not installed; "
+                       "the SDK branches are mandatory in this run, not skippable")
         sdk = "stellar-sdk not installed; event shape not checked here"
     req = friendbot_request(FRIENDBOT_URL, "G" + "A" * 55)
     assert req.get_header("User-agent") == "KaratBid-journey/1.0"
     assert len(STEPS) == 10
-    print(f"self-test ok: arithmetic, strict integers, source record, ordering gate, "
-          f"private dir, CLI shapes, unknown-outcome stop; {sdk}")
+    print(f"self-test ok: arithmetic, strict integers, raw source re-parse and "
+          f"chronology, fee/operation bounds, journal interruption and unknown "
+          f"outcome, missing event history, ordering gate, private dir, CLI "
+          f"shapes, unknown-outcome stop; {sdk}")
 
 
 def main():

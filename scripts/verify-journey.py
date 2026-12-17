@@ -5,6 +5,7 @@
   python3 scripts/verify-journey.py --run client     # one named run
   python3 scripts/verify-journey.py --self-test      # mutation regressions
   python3 scripts/verify-journey.py --live           # plus read-only re-check
+  python3 scripts/verify-journey.py --strict-live    # fail on any gap in it
   python3 scripts/verify-journey.py --collect client # read-only collection
                                                      # to a new file only
 
@@ -12,7 +13,8 @@ Runs are "original", "client" and "client-safety" (run 3, the shipped
 safety client). Run 3's manifest holds its 27 journey transactions
 only: the later keeper pass (11 lifetime extensions and a mock re-seed
 of the same dated reading, evidence/2026-12-16/keeper-pass.json) is
-not in it and is not verified here, and the state reads and lifetimes
+not in it and is verified separately by scripts/verify-keeper.py,
+and the state reads and lifetimes
 in that manifest are as of collection, after that keeper pass, so
 they are not the journey's own closing lifetimes.
 
@@ -24,8 +26,14 @@ cannot by itself certify a network, so the contents are also checked.
 
 What the offline check really does, per run:
 
-* Saved record: strict JSON (duplicate keys refused), exact row set and
-  order, unique hashes, canonical base64, no missing or extra rows.
+* Saved record: strict JSON (duplicate keys refused, in saved files
+  and in network replies alike), exact key and row sets and order,
+  unique hashes, canonical base64, floats refused and booleans allowed
+  only in their named fields, so no boolean can stand in for an
+  integer, and capture chronology: a collection time or ledger before
+  the work it read is refused. Summary-only fields, where a run has a
+  source summary, are bound to that pinned file re-read whole; a run
+  without one may not invent the section.
 * Signed intent: every transaction envelope is decoded with a strict
   XDR reader for the operation shapes these journeys use (create
   account, change trust, invoke host function, with preconditions,
@@ -49,11 +57,18 @@ What the offline check really does, per run:
   and contract events are decoded and must appear byte for byte inside
   the saved result metadata, the unique settlement transfer event must
   match its transaction, ledger, token, sender, receiver, asset,
-  W id and amount together, and effects, contract reads, balances,
-  nonce, empty pending upgrade and storage lifetimes are reconciled
-  with the signed intent.
-* Live re-check: only with --live, and printed as its own line. Offline
-  runs say plainly that no live check was made.
+  W id and amount together, the RPC event id, every effect id and
+  paging token are derived from the ledger and the transaction's named
+  position in it, and effects, contract reads, balances, nonce, empty
+  pending upgrade and storage lifetimes are reconciled with the signed
+  intent, each modification ledger inside the window that run's own
+  transactions allow.
+* Live re-check: only with --live or --strict-live, and printed as its
+  own line, coverage by field. Expired history (older than the oldest
+  ledger the RPC retains), a missing field inside retained history and
+  a mismatch are kept apart; a mismatch always fails, and strict mode
+  fails unless every advertised field was compared. Offline runs say
+  plainly that no live check was made and stay fully usable.
 
 Truthful limits. The result metadata (TransactionMeta v4) is not
 decoded field by field: its version is checked and every saved event
@@ -63,7 +78,12 @@ signature is not re-verified here, because the standard library has no
 ML-DSA; its length, the proposed WASM hash, the public key in the
 signed init and the final nonce and empty pending state are checked,
 and the network's acceptance of the proposal stays an observed outcome,
-not an offline cryptographic proof. Captured records cannot certify
+not an offline cryptographic proof. No optional pinned ML-DSA check
+ships here: the standard library has none and the system OpenSSL this
+was measured on (3.0.13) has no ML-DSA either, so one would mean a new
+dependency in the offline judge route; an independent review verified
+the three signatures with OpenSSL 3.5.10, and that stays its record,
+not this script's claim. Captured records cannot certify
 network inclusion, current availability, account ownership or the
 provenance of the labelled mock's seed; --live compares envelopes,
 results and events byte for byte with public testnet reads while history
@@ -75,7 +95,7 @@ plus unsigned simulated contract reads, staged and validated before it
 is preserved, and it refuses to overwrite an existing file.
 """
 import argparse, base64, copy, hashlib, json, os, struct, subprocess, sys, time
-import urllib.request
+import urllib.error, urllib.request
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -142,6 +162,28 @@ RUNS = {
 }
 
 
+# Transaction position inside its ledger for the three transactions
+# whose Horizon effects are saved, named in the descriptor like their
+# hashes and ledgers. Stellar's total order id is
+# ledger << 32 | transaction index << 12 | operation order, so with
+# these named the RPC event id, every effect id and every paging token
+# are derived and checked whole, never accepted as arbitrary text.
+# The settlement index is also stated by its saved RPC event, which
+# must agree.
+EFFECT_TX_INDEX = {
+    "original": {"mint-testdollar-b": 14, "settle": 7, "withdraw": 20},
+    "client": {"mint-testdollar-b": 16, "settle": 19, "withdraw": 24},
+    "client-safety": {"mint-testdollar-b": 19, "settle": 6, "withdraw": 11},
+}
+# Run 3 was collected after its keeper pass (ledgers 6288074-6288085,
+# scripts/verify-keeper.py); its collection ledger and the mock
+# instance modification window must say so.
+COLLECTION_FLOOR_LEDGER = {"client-safety": 6288085}
+MANIFEST_BOOL_PATHS = (("transactions", "*", "horizon_successful"),
+                       ("reads", "get_lot_1", "cancelled"),
+                       ("reads", "mock_is_mock"))
+
+
 class Fail(Exception):
     pass
 
@@ -156,12 +198,41 @@ def is_int(v):
 
 
 def read_int(v, what):
-    """CLI integers arrive as JSON ints or decimal strings; nothing else."""
+    """CLI integers arrive as JSON ints or canonical decimal strings.
+
+    Booleans are not integers here (``True == 1`` in Python is exactly
+    the substitution this refuses), and neither are floats, signed or
+    zero-padded spellings.
+    """
     if is_int(v):
         return v
-    check(isinstance(v, str) and v.lstrip("-").isdigit() and v not in ("", "-"),
+    check(isinstance(v, str) and v.lstrip("-").isdigit() and v not in ("", "-")
+          and str(int(v)) == v,
           f"{what} is not an integer: {v!r}")
     return int(v)
+
+
+def strict_value_types(value, bool_paths=(), path=()):
+    """Refuse floats everywhere and booleans outside their named fields.
+
+    ``bool_paths`` holds tuples of keys with ``"*"`` for any one step, so
+    a boolean smuggled into a numeric field (a nonce, a balance, an
+    offer list) is refused by type before any equality can accept it.
+    """
+    if isinstance(value, bool):
+        check(any(len(p) == len(path)
+                  and all(w == "*" or w == s for w, s in zip(p, path))
+                  for p in bool_paths),
+              f"boolean where no boolean field is named: {'/'.join(map(str, path))}")
+    elif isinstance(value, float):
+        raise Fail(f"float where exact values are required: {'/'.join(map(str, path))}")
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            check(isinstance(k, str), "JSON object key is not text")
+            strict_value_types(v, bool_paths, path + (k,))
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            strict_value_types(v, bool_paths, path + (str(i),))
 
 
 def strict_b64(s, what):
@@ -471,8 +542,11 @@ def _operation(x):
     elif t == 24:
         body = ("invoke_host", _host_fn(x), x.vec(_auth_entry))
     elif t == 25:
+        # ExtendFootprintTTLOp is an extension point, then extendTo.
+        check(x.i32() == 0, "unknown extend footprint extension")
         body = ("extend_footprint_ttl", x.u32())
     elif t == 26:
+        check(x.i32() == 0, "unknown restore footprint extension")
         body = ("restore_footprint",)
     else:
         raise Fail(f"operation type {t} is outside the journey schema this reader knows")
@@ -720,14 +794,19 @@ def verify(m, run_name, spec):
     self-test proves the contents are refused on their own terms.
     """
     check(isinstance(m, dict), "manifest is not an object")
-    check(COMMON_KEYS <= set(m) <= COMMON_KEYS | EXTRA_KEYS,
-          f"manifest keys moved: {sorted(set(m) ^ COMMON_KEYS)}")
+    strict_value_types(m, MANIFEST_BOOL_PATHS)
+    # Exact key set per run: a run with a source summary must carry its
+    # summary-only section and reconciliation, and the original run,
+    # which has no summary, may not invent one.
+    want_keys = COMMON_KEYS | EXTRA_KEYS if "summary_file" in spec else COMMON_KEYS
+    check(set(m) == want_keys,
+          f"manifest keys moved: {sorted(set(m) ^ want_keys)}")
     check(m["network_passphrase"] == PASSPHRASE, "wrong network")
     check(m["rpc"] == RPC and m["horizon"] == HORIZON, "endpoints moved")
     check(m["contracts"] == spec["contracts"], "contract identities moved")
     check(m["accounts"] == spec["accounts"], "account identities moved")
     check(m["wasm"] == WASM, "WASM hashes moved")
-    iso_s(m["collected_at_utc"])
+    collected_s = iso_s(m["collected_at_utc"])
     price_raw, price_ts = spec["price_raw"], spec["price_ts"]
     price = m["dated_price"]
     check(price["price_raw_8dp_usd_per_xaum_token"] == price_raw
@@ -746,7 +825,9 @@ def verify(m, run_name, spec):
     dollar = ("a12", b"TESTDOLLAR\0\0", acct["admin"])
 
     rows = m["transactions"]
-    check(isinstance(rows, list), "transactions is not a list")
+    check(isinstance(rows, list)
+          and all(isinstance(t, dict) and is_int(t.get("ledger")) for t in rows),
+          "transactions is not a list of rows with integer ledgers")
     check([(t.get("label"), t.get("hash"), str(t.get("ledger"))) for t in rows]
           == [tuple(r) for r in spec["rows"]],
           "transaction set, order or ledgers moved")
@@ -760,7 +841,9 @@ def verify(m, run_name, spec):
               f"header {key} keys moved")
         parsed = parse_header(strict_b64(h["header_xdr"], f"header {key}"))
         check(parsed["sequence"] == int(key), f"header {key} sequence")
-        check(parsed["protocol"] == h["protocol_version"] == 30, f"header {key} protocol")
+        check(is_int(h["protocol_version"])
+              and parsed["protocol"] == h["protocol_version"] == 30,
+              f"header {key} protocol")
         check(parsed["close_s"] == iso_s(h["closed_at"]), f"header {key} close time")
         check(parsed["close_ms"] is not None, f"header {key} has no millisecond close")
         headers[int(key)] = parsed
@@ -773,6 +856,14 @@ def verify(m, run_name, spec):
     times = [headers[s]["close_ms"] for s in sorted(headers)]
     check(times == sorted(times) and len(set(times)) == len(times),
           "millisecond closes do not rise with sequence")
+    # Capture chronology: a collection cannot predate the transactions
+    # it holds, the price it seeds from, or (run 3) the keeper pass its
+    # reads were taken after. The collection ledger is checked with
+    # the lifetimes below.
+    check(collected_s >= max(h["close_s"] for h in headers.values()),
+          "collection time predates its own transactions")
+    check(price_ts <= min(h["close_s"] for h in headers.values()),
+          "dated price is after the journey it priced")
 
     txs = {}
     total_fee = 0
@@ -1004,9 +1095,44 @@ def verify(m, run_name, spec):
     args, _ = invoke("cancel-upgrade", C("karatbid"), "cancel_upgrade")
     source_is("cancel-upgrade", "admin")
     check(args == [], "cancel arguments")
-    if m.get("summary_only", {}).get("pending_upgrade_seen"):
-        seen = m["summary_only"]["pending_upgrade_seen"]
-        check(seen["wasm_hash"] == WASM["karatbid"]
+    if "summary_file" in spec:
+        # Summary-only fields are bound to their source, not trusted:
+        # the pinned summary file is re-read, its digest and strict
+        # JSON checked, and the carried fields and the transaction
+        # count reconciliation must be exactly what it says. That
+        # proves faithful carriage, never that the cancelled pending
+        # state or the refused simulation was re-observed.
+        check(m["source_summary"] == {"file": spec["summary_file"],
+                                      "sha256": spec["summary_sha256"]},
+              "source summary record moved")
+        raw = (ROOT / spec["summary_file"]).read_bytes()
+        check(hashlib.sha256(raw).hexdigest() == spec["summary_sha256"],
+              "source summary digest moved")
+        summary = load_strict_json(raw)
+        hashes = [t["hash"] for t in summary["transactions"].values()]
+        check(sorted(hashes) == sorted(t["hash"] for t in rows),
+              "source summary transactions are not this run")
+        recon = m["transaction_count_reconciliation"]
+        check(isinstance(recon, dict)
+              and recon.get("named_transaction_rows") == len(summary["transactions"])
+              and is_int(recon.get("named_transaction_rows"))
+              and recon.get("unique_transaction_hashes") == len(set(hashes))
+              and is_int(recon.get("unique_transaction_hashes"))
+              and recon.get("ms_audit_lines")
+              == len(summary["ms_audit"].strip().splitlines())
+              and is_int(recon.get("ms_audit_lines"))
+              and "duplicate_settle" in str(recon.get("twenty_eighth_named_step", ""))
+              and "simulation" in str(recon.get("twenty_eighth_named_step", "")),
+              "transaction count reconciliation disagrees with its source")
+        carried = m["summary_only"]
+        check(isinstance(carried, dict)
+              and set(carried) == {"bound", "pending_upgrade_seen", "duplicate_settle"}
+              and isinstance(carried["bound"], str) and carried["bound"]
+              and carried["pending_upgrade_seen"] == summary["pending_upgrade_seen"]
+              and carried["duplicate_settle"] == summary["duplicate_settle"],
+              "summary-only fields disagree with their source summary")
+        seen = carried["pending_upgrade_seen"]
+        check(seen["wasm_hash"] == WASM["karatbid"] and is_int(seen["eta"])
               and seen["eta"] == txs["propose-upgrade-ml-dsa"]["close_s"] + 86_400,
               "summary pending proposal disagrees with the signed proposal ledger")
 
@@ -1035,10 +1161,18 @@ def verify(m, run_name, spec):
     check(isinstance(events, list) and len(events) == 1,
           "settlement event record is not exactly one event")
     e = events[0]
-    check(e["type"] == "contract" and e["contractId"] == spec["contracts"]["testdollar"]
+    settle_index = EFFECT_TX_INDEX[run_name]["settle"]
+    check(set(e) == {"type", "ledger", "ledgerClosedAt", "contractId", "id",
+                     "operationIndex", "transactionIndex", "txHash", "topic",
+                     "value"}
+          and e["type"] == "contract" and e["contractId"] == spec["contracts"]["testdollar"]
           and e["txHash"] == txs["settle"]["hash"]
-          and e["ledger"] == txs["settle"]["ledger"]
-          and e["ledgerClosedAt"] == txs["settle"]["created_at"],
+          and is_int(e["ledger"]) and e["ledger"] == txs["settle"]["ledger"]
+          and e["ledgerClosedAt"] == txs["settle"]["created_at"]
+          and is_int(e["transactionIndex"])
+          and e["transactionIndex"] == settle_index
+          and is_int(e["operationIndex"]) and e["operationIndex"] == 0
+          and e["id"] == f"{(e['ledger'] << 32) | (settle_index << 12):019d}-0000000000",
           "settlement event does not belong to the settlement transaction")
     topics = []
     for s in e["topic"]:
@@ -1052,13 +1186,26 @@ def verify(m, run_name, spec):
     check(set(m["effects"]) == {"mint-testdollar-b", "settle", "withdraw"},
           "effects record set")
 
+    effect_type_i = {"account_credited": 2, "account_debited": 3,
+                     "contract_credited": 96, "contract_debited": 97}
+
     def effect_rows(label):
         out = []
-        for r in m["effects"][label]:
+        # Operation order 1 in the total order id: these are
+        # one-operation transactions, and the effects of that
+        # operation are numbered from 1 in saved order.
+        base = (txs[label]["ledger"] << 32) \
+            | (EFFECT_TX_INDEX[run_name][label] << 12) | 1
+        for i, r in enumerate(m["effects"][label], 1):
             check(r["created_at"] == txs[label]["created_at"]
                   and r["asset_code"] == "TESTDOLLAR"
                   and r["asset_issuer"] == spec["accounts"]["admin"]
-                  and r["asset_type"] == "credit_alphanum12", f"{label} effect asset or time")
+                  and r["asset_type"] == "credit_alphanum12"
+                  and r["id"] == f"{base:019d}-{i:010d}"
+                  and r["paging_token"] == f"{base}-{i}"
+                  and is_int(r["type_i"])
+                  and r["type_i"] == effect_type_i.get(r["type"]),
+                  f"{label} effect asset, time or derived id")
             out.append((r["type"], r.get("account"), r.get("contract"),
                         r.get("contract_muxed"), r.get("contract_muxed_id"),
                         amount_units(r["amount"])))
@@ -1118,9 +1265,12 @@ def verify(m, run_name, spec):
               and read_int(o["handling"], "handling") == signed["handling"]
               and read_int(o["assay"], "assay") == signed["assay"]
               and read_int(o["net"], "net") == signed["net"], f"{key} read")
-    check(reads["batch_offers_1_0"] == [1, 2], "batch offer list")
-    check(reads["best_offer_after_sale"] == 0, "a sold batch has no winner")
-    check(reads["upgrade_nonce"] == 1 and reads["pending_upgrade"] is None,
+    check(all(is_int(v) for v in reads["batch_offers_1_0"])
+          and reads["batch_offers_1_0"] == [1, 2], "batch offer list")
+    check(is_int(reads["best_offer_after_sale"])
+          and reads["best_offer_after_sale"] == 0, "a sold batch has no winner")
+    check(is_int(reads["upgrade_nonce"]) and reads["upgrade_nonce"] == 1
+          and reads["pending_upgrade"] is None,
           "final upgrade nonce or pending state")
     check(reads["mock_is_mock"] is True, "mock label")
     check(reads["payout_owner"] == seller, "payout owner read")
@@ -1129,21 +1279,53 @@ def verify(m, run_name, spec):
           or (read_int(live_ref["price"], "live price") == price_raw
               and live_ref["timestamp"] == price_ts),
           "live reference at collection is neither the seed nor named unavailable")
-    check(m["balances_at_collection"] == {"seller": net_b, "refiner_a": 0,
-                                          "refiner_b": 0, "payout": 0,
-                                          "karatbid": 0}, "final balances")
+    check(all(is_int(v) for v in m["balances_at_collection"].values())
+          and m["balances_at_collection"] == {"seller": net_b, "refiner_a": 0,
+                                              "refiner_b": 0, "payout": 0,
+                                              "karatbid": 0}, "final balances")
     ttl = m["storage_lifetimes_at_collection"]
     want_ttl = {f"{n}-instance" for n in spec["contracts"]} \
         | {f"{n}-code" for n in WASM} \
         | {"lot-1", "offer-1", "offer-2", "batch-offers-1-0"}
-    check(set(ttl["entries"]) == want_ttl and is_int(ttl["latest_ledger"]),
+    check(set(ttl) == {"latest_ledger", "entries"}
+          and set(ttl["entries"]) == want_ttl and is_int(ttl["latest_ledger"]),
           "storage lifetime entry set")
+    check(ttl["latest_ledger"] >= max(t["ledger"] for t in rows)
+          and ttl["latest_ledger"] >= COLLECTION_FLOOR_LEDGER.get(run_name, 0),
+          "collection ledger predates the work it read")
+    # Modification windows from this run's own signed transactions. A
+    # lifetime extension moves live-until, not last-modified, so an
+    # entry modified before it existed or after the last transaction
+    # that could write it is refused. Code entries are shared by hash
+    # and may predate this run, never its upload. Run 3's mock
+    # instance was written again by the keeper re-seed.
+    led = {label: txs[label]["ledger"] for label in txs}
+    windows = {
+        "karatbid-instance": (led["karatbid-deploy"], led["cancel-upgrade"]),
+        "labelled_mock-instance": (led["mock-deploy"],
+                                   COLLECTION_FLOOR_LEDGER.get(
+                                       run_name, led["mock-set-price"])),
+        "payout_account-instance": (led["payout-deploy"], led["payout-init"]),
+        "testdollar-instance": (led["testdollar-sac-deploy"],) * 2,
+        "karatbid-code": (1, led["karatbid-wasm-upload"]),
+        "labelled_mock-code": (1, led["mock-wasm-upload"]),
+        "payout_account-code": (1, led["payout-wasm-upload"]),
+        "lot-1": (led["create-lot-w"], led["settle"]),
+        "offer-1": (led["offer-a"], led["offer-a"]),
+        "offer-2": (led["offer-b"], led["settle"]),
+        "batch-offers-1-0": (led["offer-a"], led["offer-b"]),
+    }
+    check(set(windows) == want_ttl, "modification windows do not cover the entries")
     for name, entry in ttl["entries"].items():
+        lo, hi = windows[name]
         check(isinstance(entry, dict)
+              and set(entry) == {"live_until_ledger", "last_modified_ledger"}
               and is_int(entry["live_until_ledger"])
               and is_int(entry["last_modified_ledger"])
-              and entry["last_modified_ledger"] <= ttl["latest_ledger"]
-              < entry["live_until_ledger"], f"{name} lifetime at collection")
+              and lo <= entry["last_modified_ledger"] <= hi
+              and ttl["latest_ledger"] < entry["live_until_ledger"]
+              <= ttl["latest_ledger"] + 400_000,
+              f"{name} lifetime or modification ledger at collection")
     return {"reference": reference, "net_a": offers["refiner_a"]["net"],
             "net_b": net_b, "total_fee": total_fee, "chained_headers": chained,
             "w_payout": w_payout, "collected_at_utc": m["collected_at_utc"],
@@ -1158,7 +1340,7 @@ def rpc(method, params=None):
     req = urllib.request.Request(RPC, body, {"Content-Type": "application/json",
                                               "User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=60) as r:
-        out = json.load(r)
+        out = load_strict_json(r.read())
     check("result" in out, f"RPC {method}: {out.get('error')}")
     return out["result"]
 
@@ -1166,7 +1348,7 @@ def rpc(method, params=None):
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+        return load_strict_json(r.read())
 
 
 def cli_read(spec, contract, fn, *args):
@@ -1177,7 +1359,7 @@ def cli_read(spec, contract, fn, *args):
     if r.returncode != 0:
         return {"unavailable": (r.stderr or r.stdout).strip()[-300:]}
     text = r.stdout.strip()
-    return json.loads(text) if text else None
+    return load_strict_json(text) if text else None
 
 
 def _enc_opaque(b):
@@ -1287,12 +1469,9 @@ def collect(run_name, spec):
                 "reads and lifetimes are as of collection, and no present-day "
                 "read stands in for an earlier state."
                 + spec.get("collection_note", ""),
-        "run": run_name,
         "network_passphrase": PASSPHRASE, "rpc": RPC, "horizon": HORIZON,
         "collected_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "contracts": spec["contracts"], "accounts": spec["accounts"], "wasm": WASM,
-        "asset": {"code": "TESTDOLLAR", "issuer": spec["accounts"]["admin"]},
-        "w_payout": reads["get_lot_1"]["payout_strkey"],
         "dated_price": {"price_raw_8dp_usd_per_xaum_token": price_raw,
                         "timestamp": price_ts,
                         "bound": "dated mainnet read seeded into a labelled mock; "
@@ -1305,6 +1484,12 @@ def collect(run_name, spec):
         "storage_lifetimes_at_collection": ttl_entries(spec),
     }
     if "summary_file" in spec:
+        # The exact key set verify() requires for a run with a summary;
+        # the original run carries none of these.
+        manifest["run"] = run_name
+        manifest["asset"] = {"code": "TESTDOLLAR",
+                             "issuer": spec["accounts"]["admin"]}
+        manifest["w_payout"] = reads["get_lot_1"]["payout_strkey"]
         raw = (ROOT / spec["summary_file"]).read_bytes()
         check(hashlib.sha256(raw).hexdigest() == spec["summary_sha256"],
               "run summary digest moved")
@@ -1329,49 +1514,124 @@ def collect(run_name, spec):
     return manifest
 
 
-def live_check(m, spec):
-    """Compare saved bytes with public reads; name what history no longer holds."""
-    compared, missing = 0, []
+
+LIVE_FIELDS = ("rpc_status", "rpc_ledger", "envelope_xdr", "result_xdr",
+               "result_meta_xdr", "events", "horizon")
+
+
+def live_check(m, spec, strict=False, rpc_fn=None, get_fn=None):
+    """Compare saved bytes with public reads, field by field.
+
+    Three outcomes are kept apart, because they mean different things:
+    expired history (the transaction ledger is older than the oldest
+    ledger the RPC still retains), a missing field or record inside
+    retained history, and a mismatch. A mismatch always fails. Normal
+    --live reports the coverage it actually got; --strict-live also
+    fails unless every advertised field of every transaction was
+    compared, so a quiet exit can never certify coverage it did not
+    have. Metadata is compared by version, length and embedded events
+    only, for the measured reason in the module docstring; that bound
+    is named in the field name's own terms, not hidden.
+    """
+    rpc_fn = rpc_fn or rpc
+    get_fn = get_fn or get
+    health = rpc_fn("getHealth")
+    oldest = health.get("oldestLedger")
+    check(is_int(oldest), "RPC getHealth oldestLedger is not an integer")
+    compared = {f: 0 for f in LIVE_FIELDS}
+    expired, missing, mismatched = [], [], []
     for t in m["transactions"]:
-        got = rpc("getTransaction", {"hash": t["hash"]})
+        label = t["label"]
+        got = rpc_fn("getTransaction", {"hash": t["hash"]})
         if got.get("status") == "NOT_FOUND":
-            missing.append(t["label"])
+            (expired if t["ledger"] < oldest else missing).append(
+                f"{label}:rpc_transaction")
             continue
-        hz = get(f"{HORIZON}/transactions/{t['hash']}")
-        check(got["status"] == "SUCCESS" and got["ledger"] == t["ledger"]
-              and hz["successful"] and hz["ledger"] == t["ledger"]
-              and int(hz["fee_charged"]) == t["fee_charged"],
-              f"{t['label']} live status, ledger or fee moved")
+        if got.get("status") is None:
+            missing.append(f"{label}:rpc_status")
+        elif got["status"] != "SUCCESS":
+            mismatched.append(f"{label}:rpc_status={got['status']}")
+        else:
+            compared["rpc_status"] += 1
+        if not is_int(got.get("ledger")):
+            missing.append(f"{label}:rpc_ledger")
+        elif got["ledger"] != t["ledger"]:
+            mismatched.append(f"{label}:rpc_ledger")
+        else:
+            compared["rpc_ledger"] += 1
         for live_key, saved_key in (("envelopeXdr", "envelope_xdr"),
                                     ("resultXdr", "result_xdr")):
             if got.get(live_key) is None:
-                missing.append(f"{t['label']}:{live_key}")
+                missing.append(f"{label}:{saved_key}")
+            elif got[live_key] != t[saved_key]:
+                mismatched.append(f"{label}:{saved_key}")
             else:
-                check(got[live_key] == t[saved_key], f"{t['label']} live {live_key} moved")
-        if got.get("events") is not None:
-            check(got["events"] == t["events"], f"{t['label']} live events moved")
+                compared[saved_key] += 1
+        if got.get("events") is None:
+            missing.append(f"{label}:events")
+        elif got["events"] != t["events"]:
+            mismatched.append(f"{label}:events")
+        else:
+            compared["events"] += 1
         if got.get("resultMetaXdr") is None:
-            missing.append(f"{t['label']}:resultMetaXdr")
+            missing.append(f"{label}:result_meta_xdr")
         else:
             # Measured 2026-12-16: RPC metadata resource counters move
             # between reads of one transaction, so byte equality would be
             # a false test. Version, length and embedded events still bind.
-            live_meta = strict_b64(got["resultMetaXdr"], "live metadata")
-            saved_meta = strict_b64(t["result_meta_xdr"], "saved metadata")
-            check(struct.unpack(">i", live_meta[:4])[0] == 4
-                  and len(live_meta) == len(saved_meta),
-                  f"{t['label']} live metadata version or length moved")
-            for s in (t["events"]["transactionEventsXdr"] or []) + \
-                    [s for g in t["events"]["contractEventsXdr"] or [] for s in g]:
-                check(strict_b64(s, "event") in live_meta,
-                      f"{t['label']} saved event is not in the live metadata")
-        compared += 1
-    return compared, missing
+            try:
+                live_meta = strict_b64(got["resultMetaXdr"], "live metadata")
+                saved_meta = strict_b64(t["result_meta_xdr"], "saved metadata")
+                ok = len(live_meta) > 4 \
+                    and struct.unpack(">i", live_meta[:4])[0] == 4 \
+                    and len(live_meta) == len(saved_meta) \
+                    and all(strict_b64(x, "event") in live_meta
+                            for x in (t["events"]["transactionEventsXdr"] or [])
+                            + [x for g in t["events"]["contractEventsXdr"] or []
+                               for x in g])
+            except Fail:
+                ok = False
+            if ok:
+                compared["result_meta_xdr"] += 1
+            else:
+                mismatched.append(f"{label}:result_meta_xdr")
+        try:
+            hz = get_fn(f"{HORIZON}/transactions/{t['hash']}")
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            (expired if t["ledger"] < oldest else missing).append(
+                f"{label}:horizon")
+            continue
+        try:
+            live_fee = read_int(hz.get("fee_charged"), "live fee")
+        except Fail:
+            live_fee = None
+        if hz.get("successful") is True and is_int(hz.get("ledger")) \
+                and hz["ledger"] == t["ledger"] and live_fee == t["fee_charged"] \
+                and hz.get("hash", t["hash"]) == t["hash"]:
+            compared["horizon"] += 1
+        else:
+            mismatched.append(f"{label}:horizon")
+    out = {"compared_by_field": compared, "expired": expired,
+           "missing": missing, "mismatched": mismatched,
+           "oldest_retained_ledger": oldest,
+           "transactions": len(m["transactions"])}
+    check(not mismatched,
+          f"live mismatch (not missing, not expired): {', '.join(mismatched)}")
+    if strict:
+        short = {f: n for f, n in compared.items()
+                 if n != len(m["transactions"])}
+        check(not expired and not missing and not short,
+              "strict live coverage incomplete: "
+              f"expired={expired or 'none'} missing={missing or 'none'} "
+              f"compared_by_field={compared} of {len(m['transactions'])}")
+    return out
 
 
 # ---------------------------------------------------------------- self-test
 def mutations(m):
-    """The 14 changes an independent review once saw accepted, plus controls."""
+    """Changes independent reviews once saw accepted, plus controls."""
     def tx(d, label):
         return [t for t in d["transactions"] if canon(t["label"]) == label][0]
 
@@ -1444,11 +1704,141 @@ def mutations(m):
     add("fee row raised",
         lambda d: tx(d, "settle").__setitem__("fee_charged",
                                              tx(d, "settle")["fee_charged"] + 1))
+    # 2026-12-16 regrade, section 3: each variation it saw accepted by
+    # the internal verifier, one change at a time.
+    add("2001 collection date",
+        lambda d: d.__setitem__("collected_at_utc", "2001-01-01T00:00:00Z"))
+    add("arbitrary event id",
+        lambda d: d["settle_events"][0].__setitem__(
+            "id", "0000000000000000001-0000000000"))
+    add("arbitrary credit effect id",
+        lambda d: d["effects"]["settle"][1].__setitem__(
+            "id", "0000000000000000001-0000000002"))
+    add("arbitrary effect paging token",
+        lambda d: d["effects"]["withdraw"][0].__setitem__("paging_token", "1-1"))
+    add("changed event transaction index",
+        lambda d: d["settle_events"][0].__setitem__(
+            "transactionIndex", d["settle_events"][0]["transactionIndex"] + 1))
+    add("boolean upgrade nonce",
+        lambda d: d["reads"].__setitem__("upgrade_nonce", True))
+    add("boolean payout balance",
+        lambda d: d["balances_at_collection"].__setitem__("payout", False))
+    add("boolean batch offer id",
+        lambda d: d["reads"].__setitem__("batch_offers_1_0", [True, 2]))
+    add("float fee",
+        lambda d: tx(d, "settle").__setitem__(
+            "fee_charged", float(tx(d, "settle")["fee_charged"])))
+    add("implausible offer modification ledger",
+        lambda d: d["storage_lifetimes_at_collection"]["entries"]["offer-1"]
+        .__setitem__("last_modified_ledger", 1))
+    add("offer modified after its last writer",
+        lambda d: d["storage_lifetimes_at_collection"]["entries"]["offer-1"]
+        .__setitem__("last_modified_ledger",
+                     d["storage_lifetimes_at_collection"]["latest_ledger"]))
+    add("collection ledger before the journey",
+        lambda d: d["storage_lifetimes_at_collection"].__setitem__(
+            "latest_ledger", tx(d, "settle")["ledger"] - 1))
+    if "summary_only" in m:
+        add("omitted summary-only section", lambda d: d.pop("summary_only"))
+        add("summary-only field not in its source",
+            lambda d: d["summary_only"].__setitem__(
+                "duplicate_settle", "refused somewhere else"))
+        add("reconciliation count moved",
+            lambda d: d["transaction_count_reconciliation"].__setitem__(
+                "unique_transaction_hashes", 26))
+    else:
+        add("invented summary-only section",
+            lambda d: d.__setitem__("summary_only", {}))
     return out
+
+
+def live_fixture_test(name, spec, m):
+    """Offline fixtures: expired, missing and mismatch stay apart."""
+    rows = {t["hash"]: t for t in m["transactions"]}
+
+    def fake(oldest, drop=None, change=None, found=True):
+        def rpc_fn(method, params=None):
+            if method == "getHealth":
+                return {"oldestLedger": oldest}
+            t = rows[params["hash"]]
+            if not found:
+                return {"status": "NOT_FOUND"}
+            got = {"status": "SUCCESS", "ledger": t["ledger"],
+                   "envelopeXdr": t["envelope_xdr"], "resultXdr": t["result_xdr"],
+                   "resultMetaXdr": t["result_meta_xdr"], "events": t["events"]}
+            if drop:
+                got.pop(drop)
+            if change:
+                got[change] = base64.b64encode(b"other").decode()
+            return got
+
+        def get_fn(url):
+            t = rows[url.rsplit("/", 1)[1]]
+            return {"successful": True, "ledger": t["ledger"],
+                    "fee_charged": str(t["fee_charged"]), "hash": t["hash"]}
+        return rpc_fn, get_fn
+
+    n = len(m["transactions"])
+    rpc_fn, get_fn = fake(1)
+    full = live_check(m, spec, strict=True, rpc_fn=rpc_fn, get_fn=get_fn)
+    check(all(v == n for v in full["compared_by_field"].values()),
+          "strict fixture coverage")
+    # Every reply NOT_FOUND, ledgers older than retention: expired,
+    # zero compared, and strict mode refuses it by that name.
+    rpc_fn, get_fn = fake(max(t["ledger"] for t in rows.values()) + 1, found=False)
+    gone = live_check(m, spec, rpc_fn=rpc_fn, get_fn=get_fn)
+    check(len(gone["expired"]) == n and not gone["missing"]
+          and not any(gone["compared_by_field"].values()), "expired fixture")
+    for kwargs, word in ((dict(strict=True, rpc_fn=rpc_fn, get_fn=get_fn), "expired"),):
+        try:
+            live_check(m, spec, **kwargs)
+        except Fail as e:
+            check(word in str(e), "strict expired wording")
+        else:
+            raise Fail("strict live accepted expired history")
+    # NOT_FOUND inside retained history is missing, not expired.
+    rpc_fn, get_fn = fake(1, found=False)
+    absent = live_check(m, spec, rpc_fn=rpc_fn, get_fn=get_fn)
+    check(len(absent["missing"]) == n and not absent["expired"], "missing fixture")
+    # A dropped field is a named gap even though the rest compares;
+    # strict mode refuses, normal mode reports it by field.
+    rpc_fn, get_fn = fake(1, drop="envelopeXdr")
+    partial = live_check(m, spec, rpc_fn=rpc_fn, get_fn=get_fn)
+    check(partial["compared_by_field"]["envelope_xdr"] == 0
+          and partial["compared_by_field"]["result_xdr"] == n
+          and len(partial["missing"]) == n, "missing field fixture")
+    try:
+        live_check(m, spec, strict=True, rpc_fn=rpc_fn, get_fn=get_fn)
+    except Fail as e:
+        check("missing" in str(e), "strict missing wording")
+    else:
+        raise Fail("strict live accepted a missing field")
+    rpc_fn, get_fn = fake(1, drop="events")
+    check(live_check(m, spec, rpc_fn=rpc_fn,
+                     get_fn=get_fn)["compared_by_field"]["events"] == 0,
+          "absent events went uncounted")
+    # A mismatch fails in normal mode too, under its own name.
+    rpc_fn, get_fn = fake(1, change="envelopeXdr")
+    try:
+        live_check(m, spec, rpc_fn=rpc_fn, get_fn=get_fn)
+    except Fail as e:
+        check("mismatch" in str(e), "mismatch wording")
+    else:
+        raise Fail("live accepted a changed envelope")
+    return "live fixtures: full strict, expired, missing record, " \
+           "missing field, absent events and mismatch kept apart"
 
 
 def self_test(name, spec, m):
     verify(m, name, spec)
+    # Duplicate JSON keys are a bytes-level change no in-memory
+    # mutation can express.
+    try:
+        load_strict_json('{"a": 1, "a": 2}')
+    except Fail:
+        pass
+    else:
+        raise Fail("duplicate JSON key accepted")
     refused = []
     for label, changed in mutations(m).items():
         try:
@@ -1458,9 +1848,10 @@ def self_test(name, spec, m):
             continue
         raise Fail(f"{name}: mutation accepted: {label}")
     print(f"{name}: self-test ok, unmutated record accepted and {len(refused)} "
-          f"mutations refused")
+          f"mutations refused, duplicate JSON keys refused")
     for r in refused:
         print(f"  refused: {r}")
+    print(f"  {live_fixture_test(name, spec, m)}")
 
 
 def load_run(name, spec):
@@ -1490,10 +1881,14 @@ def report(name, spec, m, digest, facts, live):
     if live is None:
         print(f"[{name}] live re-check: not run (offline); use --live")
     else:
-        compared, missing = live
-        print(f"[{name}] live re-check: {compared}/27 transactions compared "
-              f"with public testnet reads"
-              + (f"; no longer returned: {', '.join(missing)}" if missing else ""))
+        fields = ", ".join(f"{f} {n}/{live['transactions']}"
+                           for f, n in live["compared_by_field"].items())
+        print(f"[{name}] live re-check by field: {fields}; "
+              f"oldest retained ledger {live['oldest_retained_ledger']}; "
+              f"expired: {', '.join(live['expired']) or 'none'}; "
+              f"missing: {', '.join(live['missing']) or 'none'}; "
+              f"mismatched: none (a mismatch fails); metadata by "
+              f"version, length and embedded events only")
 
 
 def main():
@@ -1502,7 +1897,11 @@ def main():
     ap.add_argument("--collect", choices=list(RUNS),
                     help="read-only collection of one run to a new file")
     ap.add_argument("--output", help="collection destination; must not exist")
-    ap.add_argument("--live", action="store_true", help="read-only live re-check")
+    ap.add_argument("--live", action="store_true",
+                    help="read-only live re-check, coverage by field")
+    ap.add_argument("--strict-live", action="store_true",
+                    help="live re-check that also fails on expired or "
+                         "missing fields")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
 
@@ -1533,7 +1932,8 @@ def main():
             continue
         facts = verify(m, name, spec)
         report(name, spec, m, digest, facts,
-               live_check(m, spec) if args.live else None)
+               live_check(m, spec, strict=args.strict_live)
+               if args.live or args.strict_live else None)
 
 
 if __name__ == "__main__":

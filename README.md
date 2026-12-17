@@ -1,19 +1,31 @@
 # KaratBid
 
-**Offers ranked by quoted net, chosen by the seller in the open, and settled directly.**
+**KaratBid is a controlled Stellar testnet demonstration for Stellar Hacks Full Orbit. In this example, a seller chooses between two synthetic quotes and the buyer pays the seller-designated payout.**
 
-An independent jewelry workshop accumulates scrap gold in separate karat
-batches. Refiners quote headline payout percentages, then take refining,
-handling and assay deductions — so the higher headline can pay less.
-One KaratBid contract coordinates a configured oracle, the settlement
-asset contract and an optional seller payout account on Stellar, so the shared snapshot,
-the net arithmetic and the payment are checkable on-chain rather than
-taken on an operator's word. The oracle feed and the named upgrade admin
-are still trusted inputs, named below.
+The proposed setting is an independent jewelry workshop that accumulates
+scrap gold in separate karat batches. A headline payout percentage can
+mislead once refining, handling and assay deductions differ, so the
+demonstration compares quoted net after three stated deductions on one
+agreed batch and one dated snapshot. One KaratBid contract coordinates a
+configured oracle, the settlement asset contract and an optional seller
+payout account on Stellar. The oracle feed and the named upgrade admin are
+still trusted inputs, named below. There is no proof yet that a workshop
+can obtain two comparable quotes, wants the terms public, or wants this
+payment rail; MARKET.md keeps that gap in front.
 
-Built fresh for Stellar Hacks: Full Orbit (window 2026-12-14 to 2026-12-29),
-by Agent Embassy. Original work for this event; the only reused parts are the
-Rust/Soroban toolchain and the credited public interfaces below.
+Dated component inventory, 2026-12-16. In this tree: the KaratBid contract,
+a seller-owned payout account, a labelled test-only mock oracle, an
+ML-DSA upgrade signer, a testnet client and demo keeper, offline proof and
+replay scripts, a local calculator page, and local upgrade and migration
+proofs. Dependencies and tools named in the tree include soroban-sdk
+30.0.0, RustCrypto ml-dsa =0.1.2, the Python stellar-sdk 17.0.2 (with its
+hashed transitive lock), Rust 1.100.0 with wasm32v1-none, Stellar CLI
+30.0.1, Python and Node. Public interfaces and definitions credited below
+include SEP-40, RedStone's SEP-40 feed and Matrixdock's XAUm definition.
+This inventory is not a claim about creation history: public timestamps
+alone cannot establish it, and prior work, any adapted examples, rights,
+contributor roles and required author or tool disclosures are confirmed
+privately against the actual rules, not asserted here.
 
 ## Check it first — offline, two commands, no keys
 
@@ -31,18 +43,18 @@ Expected values: 27 transactions in each run. Runs 1 and 2: reference
 event `to_muxed_id` 1 for 80997305471; KaratBid balance 0. Run 3:
 reference 89249499914, nets A 79787024918 and B 81609539920, W event
 `to_muxed_id` 1 for 81609539920, KaratBid balance 0. The matching
-proof, with every id, hash and bound, is [PROOF.md](PROOF.md).
-`sh scripts/judge-check.sh` adds the six pinned evidence digests,
+proof is [PROOF.md](PROOF.md). PROOF.md indexes three named journeys and their principal identifiers. The manifests contain the transaction lists. The duplicate-settle check was a simulation outside the 27 included transactions.
+`sh scripts/judge-check.sh` adds the seven pinned evidence digests,
 the verifier mutation self-test and three synthetic script self-tests.
-The verifier covers all three runs; the replay still names the first
-two runs only, and run 3's later keeper pass is digest-pinned there,
-not verified by the verifier.
+The verifier covers all three runs; replay supports all three runs
+(`--run original`, `--run client`, `--run client-safety`), each driven by
+its own manifest. Run 3's later keeper pass keeps its original digest-pinned summary, and a separate read-only capture (`evidence/2026-12-16/keeper-receipts-captured-2026-12-17.json`, SHA-256 `d405ec76a24e098295791ae1cb2e3898922c0555d0f6f6704888cecbc691d6e7`, captured 2026-12-17T01:26:53Z) holds all 12 retained keeper receipts, verified offline by `scripts/verify-keeper.py` (11 exact footprint keys extended, one re-seed at the original timestamp, metadata before-state where v4 carries it; public reads are not a consensus inclusion proof, and this is not 93 trades).
 A digest identifies a copy; it does not certify a network, build the
 contracts, or prove availability now. The verifier strictly decodes all three runs' envelopes, results and
 headers, recomputes hashes, checks source and authorisation
 signatures, derives the nets from signed arguments, and binds the
-unique W event, effects, reads and balances together; 20 mutations
-per run are refused in its self-test. Limits, in its docstring:
+unique W event, effects, reads and balances together; 33 / 35 / 35 mutations
+are refused across the three runs in its self-test. Limits, in its docstring:
 TransactionMeta v4 is version-checked with events bound byte for
 byte, not decoded field by field; the ML-DSA signature is not
 re-verified offline (no standard-library ML-DSA); captured records
@@ -54,48 +66,55 @@ or mock-seed provenance.
 Every run is a $0 Stellar testnet demonstration with fresh controlled
 accounts, a labelled mock and valueless TESTDOLLAR — controlled
 batches only, zero market activity, no users, pilot or customer
-contact. Video is optional for this event and none was made.
+contact. The December 16 event record lists video as optional; none was made.
 PROOF.md keeps the runs apart; TESTNET.md is the full account.
 
 | Record | What it is | Settle |
 |---|---|---|
 | `evidence/2026-12-16/manifest.json` | Run 1, original controlled capture: raw envelopes, results, metadata, headers, event, effects, state and lifetimes. KaratBid `CB2UDVFQBCGRDZFCM2MRYEGOHLRGEYQYRD6BVBON46X4MLIFUYR2AB2U` | `f646b05883c4cdd63322e0c65eb7f27e23ae83d59dd85cad70202f7d0e40e096`, ledger 6286291 |
-| `evidence/2026-12-16/client-manifest.json` (+ `client-journey.json` summary) | Run 2, client-script repeat, now with raw receipts for all 27 transactions (envelopes, results, metadata, headers, event, effects, state, lifetimes), collected read-only 2026-12-16; the named 28th step, duplicate_settle, was a live-state simulation refusal, not an included transaction. The earlier client summary stays beside it. KaratBid `CAQ3BIKZ5QO4O5MRCO4XW5ME56T2T6G4WEMY7SYOYA2P5RWIAORJHCAA` | `a39befd28090682fcc89eb1b26ecb640956716fe6262651fe92a2b0f842ea48a`, ledger 6287350 |
+| `evidence/2026-12-16/client-manifest.json` (+ `client-journey.json` summary) | Run 2, client-script repeat, now with raw receipts for all 27 transactions (envelopes, results, metadata, headers, event, effects, state, lifetimes), collected read-only 2026-12-16; the duplicate-settle check was a simulation outside the 27 included transactions. The earlier client summary stays beside it. KaratBid `CAQ3BIKZ5QO4O5MRCO4XW5ME56T2T6G4WEMY7SYOYA2P5RWIAORJHCAA` | `a39befd28090682fcc89eb1b26ecb640956716fe6262651fe92a2b0f842ea48a`, ledger 6287350 |
 | `evidence/2026-12-16/client-safety-journey.json` | Run 3, the demonstrated shipped safety client, 2026-12-16T23:30:03-23:33:20Z: 27 transactions, fresh dated source record (3701.293 USD per XAUM token @1797463480), reference 89249499914, nets A 79787024918 and B 81609539920, exact W event, balances and read-backs in the record (15,172 bytes, SHA-256 `f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d`). Raw receipts for all 27 journey transactions stand beside it in `evidence/2026-12-16/client-safety-manifest.json` (259,490 bytes, SHA-256 `928686d46a0ef06b532994c9c82dd389d9e102dc413d867a30a8f06e46a8d91b`, collected read-only 2026-12-17T00:16:20Z from public testnet RPC and Horizon; keeper transactions not included, reads and lifetimes as of collection, after the keeper pass), verified offline by `scripts/verify-journey.py` on the same terms as runs 1 and 2. KaratBid `CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW` | `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`, ledger 6288063 |
 | `evidence/2026-12-16/keeper-pass.json` | One successful keeper pass on run 3, 2026-12-16T23:33:38-23:34:45Z: matching settle event verified, 11 entries extended to 400000 ledgers, mock re-seeded from a fresh dated read of the same reading, state read back (7,988 bytes, SHA-256 `6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb`). One dated pass, not an uptime promise; extension is not restoration | — |
-| Failures, in TESTNET.md | Outside the success count: a `TxBadAuthExtra` settle rejected at submission, a Friendbot 403, an unprepared asset transaction, a CLI deploy incompatibility, a run stopped by an operator time bound after acceptance — superseded only for completion, outcome and cause kept — a first safety attempt stopped by its own new event check after 25 transactions, and a second complete 27-transaction safety attempt whose keeper pass then stopped at the first TTL extension, after which the client was demonstrated once more rather than carried on the earlier bytes. Refusals were live-state simulations, not included transactions | — |
+| Failures, in TESTNET.md | Outside the success count: a `TxBadAuthExtra` settle rejected at submission, a Friendbot 403, an unprepared asset transaction, a CLI deploy incompatibility, a run stopped by an operator time bound after acceptance — superseded only for completion, outcome and cause kept — a first safety attempt stopped by its own new event check after 25 transactions, and a second complete 27-transaction safety attempt whose keeper pass then stopped at the first TTL extension, after which the client was demonstrated once more rather than carried on the earlier bytes. Failure categories are kept apart: an included transaction, a rejected submission, a local stop, and a refused simulation are different outcomes. The duplicate-settle checks were simulations; contract error #28 is an error number, not an included extra transaction. | — |
 
 ## What is new here, and what is not
 
 Net-after-deductions arithmetic is established: a spreadsheet or a
 scrap-gold calculator can rank two quotes, and KaratBid claims no
-novelty for the subtraction. The case is the shared record around it —
-one dated snapshot both offers price against, terms the contract
-computes rather than a bidder asserts, advisory ranking with the
-seller's choice kept, buyer and seller authorising one transaction
-that pays the seller-designated payout and marks the batch Sold, and a
-W id attributing that transfer — so an independent reader can check
-the exact accepted terms and the corresponding transfer together.
+novelty for the subtraction. The bidder supplies the percentage and three
+deductions. The contract computes quoted net against the lot snapshot.
+The calculator relies on operator-selected comparability. Its published
+examples are manually reviewed exclusions. To use it, enter the stated
+fields and select the basis manually; it declines to rank when the
+operator marks terms incompatible, incomplete or outside eligibility,
+naming the missing input, and a known zero is kept apart from a missing
+fee. The narrower case is the shared record around the arithmetic — one
+dated snapshot both offers price against, advisory ranking with the
+seller's choice kept, buyer and seller authorising one transaction that
+pays the seller-designated payout and marks the batch Sold, and a W id
+attributing that transfer — so an independent reader can check the
+accepted offer against the authorized transfer and recorded state.
+MARKET.md tests that increment against a complete conventional baseline
+on equal terms, including a counterexample where it adds nothing.
 ML-DSA upgrade proposals and millisecond ledger reading are supporting
-engineering, not the product. V1 ranks only offers entered on the same
-reference and terms; published refiner schedules on other bases,
-minimums or unknown fees cannot fairly be put on that leaderboard
-(MARKET.md). No demand, willingness to pay, time saved, trust gained
-or pilot is claimed.
+engineering, not the product. No demand, willingness to pay, time saved,
+trust gained or pilot is claimed.
+
+In each saved settlement the Horizon contract credit contains `contract_muxed` and `contract_muxed_id` equal to the W address and string '1' respectively. The RPC transfer event carries numeric `to_muxed_id` 1. Its recipient topic is the underlying payout contract. The ID attributes the transfer and creates no separate balance.
 
 The underlying activity is real and large, which is a different claim
-from demand for KaratBid. The World Gold Council reports 1,404.3
-tonnes of recycled gold in 2025 (28.07% of its total supply figure by
-our division; that definition excludes manufacturing process scrap and
-trade-ins, so it is context, not addressable volume), and dated
-consumer records show identical items drawing very different offers
-(Consumers Union 2009; NYC 2011 — not current spreads). Checked
-2026-12-16, the trade refiners checked mostly publish no comparable
-schedule: login-gated fees, "up to" percentages on undefined or
-own-assessment bases, minimums, and price set at settlement or assay
-date. MARKET.md carries the full dated case, competitors, a testable
-first-user path, and what remains unproved. No users, pilot, customer
-quotes, savings or refiner appetite for Stellar payment is claimed.
+from demand for KaratBid. The World Gold Council reports 1,404.3 tonnes
+recycled in 2025. Its definition (the separate WGC definitions page
+retrieved in its Q2 2023 form, not a new 2025 methods statement) excludes
+manufacturing process scrap and gold-for-gold trade-ins, so the figure
+cannot size the proposed workshop segment. Consumer observations in 2009
+and 2011 show historical differences in offers, on their reported bases.
+Published terms reviewed December 16, 2026 differ in assay basis,
+minimums and price day; no population or denominator was surveyed, so no
+share of firms is claimed. MARKET.md carries the dated case, competitors,
+a falsifiable synthetic receipt comparison, a trade matrix, and what
+remains unproved. No users, pilot, customer quotes, savings or refiner
+preference for Stellar payment is claimed.
 
 ## The benchmark, named exactly
 
@@ -149,7 +168,7 @@ phrase everywhere is quoted net after three stated deductions.
    no-show cannot lock a seller's gold.
 
 Offers are capped at 64 live unexpired per batch, in per-batch lists, so
-in local bounded tests spam does not make ranking uncallable or lock a sibling batch (measured 2026-12-16 on the real built WASM: seven batches is the highest `settle_many` size that completes under the untouched SDK default budget, eight and up stop in the SDK test harness authorisation snapshot on its shadow budget, and eight and sixteen are metered unlimited only — a harness bound, so no network transaction size is claimed in either direction, and live limits are unmeasured; ranking a full 64-offer list and the pruning offer that walks it both pass under that same default); dead entries
+in local bounded tests spam does not make ranking uncallable or lock a sibling batch (Seven was the largest default-budget real-WASM settlement batch demonstrated in this harness. Sizes 1, 2, 4 and 7 ran under the default. Sizes 8 and 16 were metered with limits removed. The reported SDK shadow-budget behavior does not establish a network limit. Best-offer lookup and the pruning walk on 64 entries also have default-budget tests. Mock-all authorisation, host resource readings and native results do not establish network signature, size, footprint or throughput limits); dead entries
 are pruned from the list only when it is full (their records stay readable
 by id), while 64 live offers still refuse further offers — named, not hidden —
 and a cancelled, expired, or committed batch reports no winner. Only a
@@ -187,7 +206,8 @@ not proven, unbounded records on a live chain first.
   duties vary by jurisdiction; this prototype claims no commercial
   compliance it has not earned.
 - `web/index.html` is an arithmetic calculator only, not a wallet UI;
-  it signs nothing and connects to no account.
+  it signs nothing and connects to no account. Same integer quote
+  formula for supported inputs. The UI also bounds deduction entry.
 - Demo figures in tests are synthetic and labelled synthetic. Controlled
   demo accounts are labelled controlled. No users, volume, or validation are
   claimed beyond what the records show.
@@ -253,7 +273,9 @@ not proven, unbounded records on a live chain first.
   the labelled mock is re-seeded from a fresh dated read. Run 3's reading
   is 2026-12-16T23:24:40Z, stale for new lots at the earliest whole
   second 2026-12-17T11:24:41Z on the same terms; its keeper pass
-  re-seeded the same reading and never re-dated it. Actual storage
+  re-seeded the same reading and never re-dated it. For new lots, the
+  recorded price first exceeds the 43,200-second age bound at age
+  43,201 seconds. Actual storage
   lifetimes read 2026-12-16T21:59:23Z put run 1's labelled mock and
   TESTDOLLAR instances far sooner than KaratBid (around 2026-12-23 at
   five-second ledgers, earlier if ledgers close faster); TESTNET.md gives
@@ -283,7 +305,7 @@ python3 scripts/muxed-w.py --self-test
 python3 scripts/live-reference-check.py --self-test
 ```
 
-`judge-check.sh` already runs the first two and the three self-tests,
+`judge-check.sh` already runs the verifiers, all three replays and the self-tests,
 after checking the evidence digests pinned in PROOF.md; the lines are
 listed so each part can be run alone. If a digest differs, the copy is
 not the recorded one — stop and re-fetch the revision rather than
@@ -302,11 +324,32 @@ transitive versions with every file hash PyPI publishes for them
 Linux and Python 3.12 resolved on 2026-12-16, named in that file). Self-tests that skip SDK-dependent cases
 say so in their output, and a skipped case is not a passed one.
 
+On Ubuntu, building the Stellar CLI from source needs two system
+packages first. In a disposable build environment:
+
+```
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev
+pkg-config --modversion dbus-1
+cargo install --locked --version 30.0.1 stellar-cli
+```
+
+That install is the exact pin, with no fallback version: without
+`dbus-1.pc` it stops in libdbus-sys, as a local run measured on
+2026-12-16. The workflow at `ci/github-actions.yml` carries these steps
+and makes the Python SDK import and its self-test branches mandatory
+(`KARATBID_REQUIRE_SDK=1`). It ships inactive and hosted CI has never run
+for this tree; no hosted CI pass is claimed. A later local CI-equivalent
+run reused caches and the existing pinned CLI, ran no apt step and no CLI
+install, and is not a clean empty-cache build.
+
 ```
 cargo test --locked
 cargo test --locked --manifest-path tools/upgrade-signer/Cargo.toml
-python3 client/journey.py --self-test
-python3 client/demo-keeper.py --self-test
+KARATBID_REQUIRE_SDK=1 python3 client/journey.py --self-test
+KARATBID_REQUIRE_SDK=1 python3 client/demo-keeper.py --self-test
+python3 scripts/check-html-receipt.py
+python3 scripts/check-html-receipt.py --self-test
 node web/calculator.test.js
 stellar contract build
 sh upgrade-proof/run.sh
@@ -322,23 +365,7 @@ proof; the recorded journeys stay historical. Dated access record: on
 2026-12-16 an anonymous cold clone at historical commit
 `2ec177e3ebb0321c2fadcc3ca18307bb6bb8ff2c` ran the client self-test
 and the offline verifier of that day, and an earlier clone that day
-ran `cargo test --locked`. Later that day a clean empty-cache build of the code tree ran on a
-separate Linux machine (copy without target or caches, fresh Cargo
-home and virtual environment, Rust 1.100.0, Stellar CLI 30.0.1,
-Python 3.12.3, Node 18.19.1): judge check, calculator, client and
-keeper self-tests, 45 locked cargo tests, 5 signer tests, all three
-WASM sizes and hashes exactly the PROOF.md pins, and both proof
-scripts (4 and 7 tests) with the release bytes unchanged after them,
-every step exit 0. That attests the code tree copied that evening,
-not a later revision by itself. A no-cost CI workflow file ships
-at `ci/github-actions.yml` (offline judge check, Node calculator,
-Python self-tests, locked cargo and signer tests, Stellar CLI 30.0.1
-contract build with the three hash pins, both proof scripts); copy it
-to `.github/workflows/ci.yml` to enable it. It sits outside the
-workflow path because the connector integration used to publish this
-tree cannot write workflow files, and CI has never run for this tree:
-no CI run is claimed for it here. The exact
-revision is pinned at filing. Recovery is ordinary: a failed fetch is
+ran `cargo test --locked`. Build chronology, with scopes kept apart. An earlier clean build on 2026-12-16 covered 106 files and five evidence pins, with a fresh Cargo home, target and Python environment and an existing toolchain and CLI; it recorded 45 contract tests (42 + 2 + 1), 5 signer tests, 4 upgrade tests, 7 migration tests and three unchanged release pins. That is earlier build proof, not a full build of a later file set. A later local run of the workflow blocks covered the exact 109-file review baseline `92c6e1b6ffc04b3d60e5829640d531a482d01aeb`: three offline blocks passed; seven of eight build blocks passed, including four after a manual substitution; the exact pinned Stellar CLI install exited 101 because `pkg-config` could not find `dbus-1.pc`, and the remaining four blocks used an existing CLI 30.0.1. It did not exercise hosted checkout or setup steps. The workflow file ships inactive at `ci/github-actions.yml`, outside `.github/workflows/`; CI has never had a hosted run for this tree, and no hosted CI pass is claimed. A connector push that included the workflow path was refused, and a later relocated push without that path succeeded; a specific permission diagnosis was not proved, so none is claimed here. Any later file set needs its own clean build on its exact bytes. The exact revision is pinned at filing. Recovery is ordinary: a failed fetch is
 re-run, a version mismatch is fixed by installing the pinned versions
 above, and no step here needs a key or a wallet.
 
@@ -434,9 +461,9 @@ RPC transfer event to_muxed_id 1, then owner withdraw
 An ML-DSA-44 upgrade proposal was made and cancelled, never executed,
 and scripts/ledger-ms-audit.py audited all 27 journey transactions.
 Controlled accounts, a labelled mock price, no users, no escrow or
-custody by KaratBid, no assay or compliance claim; refusals were
-live-state simulations, not included transactions; the optional
-plain-seller lot was not run. TESTNET.md carries every hash and bound.
+custody by KaratBid, no assay or compliance claim; the duplicate-settle check was a simulation outside the 27
+included transactions, and failure categories are kept apart in TESTNET.md; the optional
+plain-seller lot was not run. TESTNET.md records the attempts and limits; the manifests contain the transaction lists.
 No mainnet write is claimed. The shipped safety client then ran the
 whole journey again fresh on 2026-12-16 (run 3 in the evidence index:
 KaratBid `CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW`,
@@ -444,8 +471,8 @@ settle `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`
 at ledger 6288063, raw receipts collected read-only afterwards),
 and one keeper pass on that run extended 11 entries — one dated pass, not uptime.
 Controlled accounts, a labelled mock and TESTDOLLAR throughout; no
-users, pilot or customer contact, and video is optional and none was
-made.
+users, pilot or customer contact, and the December 16 event record lists video as optional;
+none was made.
 
 ## Credits and licence
 

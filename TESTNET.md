@@ -5,11 +5,11 @@ September 2015"), 2026-12-16T20:59:54-21:06:57Z, $0, fresh controlled
 accounts funded by Friendbot, a labelled mock oracle and a labelled
 `TESTDOLLAR`. Every contract invoke was simulated before sending;
 deploys used `--optimize=false`, so on-chain WASM hashes equal the
-hashes below. No mainnet write, no users, no volume. PROOF.md indexes
-this run, the later client summary and the failures side by side, with
-digests. This first account is run 1, the original controlled capture;
-the client-script repeat at the end is run 2, a thinner summary, and
-no receipt from one is ever attached to the other.
+hashes below. No mainnet write, no users, no volume. PROOF.md indexes three named journeys and their principal identifiers. The manifests contain the transaction lists. The duplicate-settle check was a simulation outside the 27 included transactions. This first account is run 1, the original controlled capture;
+run 2 is the controlled client repeat and run 3 the controlled
+safety-client repeat, each with its own raw manifest, and no receipt
+from one is ever attached to another. The December 16 event record
+lists video as optional; none was made.
 
 ## Contracts and accounts
 
@@ -67,16 +67,15 @@ The RPC transfer event from the asset contract carries amount i128
 80997305471 and **to_muxed_id u64 1**. Horizon effects
 `0026999414258167809-0000000001` (account_debited, B, 8099.7305471
 TESTDOLLAR) and `0026999414258167809-0000000002` (contract_credited,
-payout contract, 8099.7305471 TESTDOLLAR) carry no muxed id; the id is
-in the RPC contract event. Balances after settlement: B 0, seller 0,
+payout contract, 8099.7305471 TESTDOLLAR) are the saved credit and debit. In each saved settlement the Horizon contract credit contains `contract_muxed` and `contract_muxed_id` equal to the W address and string '1' respectively. The RPC transfer event carries numeric `to_muxed_id` 1. Its recipient topic is the underlying payout contract. The ID attributes the transfer and creates no separate balance. Balances after settlement: B 0, seller 0,
 payout 80997305471, KaratBid 0. The owner then withdrew 80997305471
 from the payout account to the seller. Final: seller 80997305471, A 0,
 B 0, payout 0, KaratBid 0 (an admin asset "balance" read is the issuer
 max-i64 convention, not holdings). Batch Sold (a lot has no Sold status), offer 2 Settled,
 best_offer after sold = 0.
 
-Refusals were simulations against live testnet state, **not included
-transactions**: duplicate settle of offer 2 gave `Error(Contract, #28)`
+The checks in this paragraph were simulations against live testnet state,
+**not included transactions** (Failure categories are kept apart: an included transaction, a rejected submission, a local stop, and a refused simulation are different outcomes. The duplicate-settle checks were simulations; contract error #28 is an error number, not an included extra transaction.): duplicate settle of offer 2 gave `Error(Contract, #28)`
 OfferNotAccepted; an attempt to accept the other offer (offer 1) after sale gave `Error(Contract, #19)`
 BatchNotOpen; a corrupted ML-DSA signature gave
 `Error(Crypto, InvalidInput)` with the nonce still 0; replay of the
@@ -198,8 +197,7 @@ mainnet read, not a live feed; TESTDOLLAR is a test dollar, not USDT0,
 and has no value; refusal checks are live-state simulations, not
 included transactions; the upgrade was proposed and cancelled, never
 executed; the W id is attribution in the transfer event, with funds
-pooled in the seller payout account; Horizon effects carried no muxed
-id (the RPC event had it); the optional plain-seller second lot was not
+pooled in the seller payout account; In each saved settlement the Horizon contract credit contains `contract_muxed` and `contract_muxed_id` equal to the W address and string '1' respectively. The RPC transfer event carries numeric `to_muxed_id` 1. Its recipient topic is the underlying payout contract. The ID attributes the transfer and creates no separate balance. the optional plain-seller second lot was not
 run (the W lot plus withdraw covers the payout path; the plain default
 is covered in tests). No users, volume, escrow or custody by KaratBid,
 assay, insurance, shipping, or commercial compliance is claimed. The
@@ -218,8 +216,8 @@ Lot 1 reference 88584027686, best offer 2, net 80997305471, settle
 `a39befd28090682fcc89eb1b26ecb640956716fe6262651fe92a2b0f842ea48a`
 ledger 6287350, RPC to_muxed_id 1, final seller 80997305471 and payout,
 KaratBid and buyer 0; ML-DSA proposal made and cancelled, never executed;
-duplicate settle refused in simulation (the named 28th step, not an
-included transaction). Public records:
+the duplicate-settle check was a simulation outside the 27 included
+transactions. Public records:
 `evidence/2026-12-16/client-manifest.json` (259,105 bytes, SHA-256
 `08657d3e3053694e0994cb5f4960a77a2fdd5ad84571ddd2103f3f593c7ac527`,
 collected read-only 2026-12-16T23:04:20Z; raw receipts for all 27
@@ -269,7 +267,12 @@ preserved; committed ids and results read from metadata and state;
 balances before mint, after settlement and after withdrawal; the exact
 settle event, Sold/Settled, duplicate settle required to be
 `Error(Contract, #28)`; ML-DSA message, nonce, hash and one-day ETA
-checked, cancel read back empty with the nonce unchanged. Named limits:
+checked, cancel read back empty with the nonce unchanged. Source-record validation at run 3, stated exactly: it validated selected
+identifiers, numeric bounds and ledger-relative price age, with raw CLI
+output retained. Later local hardening re-runs the producer parser on the
+retained raw output and compares every derived value (local self-tests only;
+changed client behaviour was not demonstrated by run 3). Consistency
+of a saved read is not authentication of a mock seed. Named limits:
 Friendbot chooses its own transaction, so its hash comes from its
 response; CLI-built Soroban resource data is fee-bounded, not re-derived
 field by field; v1 init is still a separate call, minimised and verified,
@@ -331,18 +334,21 @@ journey transactions, in run 2's manifest shape.
 price and verifies it offline on the same terms as runs 1 and 2
 (strict XDR, recomputed hashes, source and authorisation signatures,
 nets derived from signed arguments, unique W event, effects, reads
-and balances bound together; 20 mutations refused; TransactionMeta
+and balances bound together; 35 mutations refused for this run; TransactionMeta
 v4 and ML-DSA limits as in its docstring), and a read-only live
 re-check the same hour compared 27/27 transactions with public
 testnet reads, which proves no availability now. Exact bounds: the
-keeper transactions below are not in the manifest and the verifier
-does not verify the keeper pass; the manifest reads and lifetimes
+keeper transactions below are not in the manifest; a separate
+read-only capture (evidence/2026-12-16/keeper-receipts-captured-2026-12-17.json,
+SHA-256 d405ec76a24e098295791ae1cb2e3898922c0555d0f6f6704888cecbc691d6e7)
+holds all 12 retained keeper receipts, verified offline by
+scripts/verify-keeper.py, not a consensus inclusion proof; the manifest reads and lifetimes
 are as of collection, after that pass, so its lifetimes carry the
 keeper extensions and its live reference is the re-seeded same dated
 reading, not the journey's own closing state; the pending proposal
 and the duplicate-settle simulation refusal are carried from the
-journey record, not re-observed; the replay script still names the
-first two runs only.
+journey record, not re-observed; replay supports all three runs, each
+from its own manifest.
 
 One successful keeper pass followed on that same directory,
 2026-12-16T23:33:38-23:34:45Z, from a fresh dated source record (same
@@ -360,5 +366,6 @@ TESTDOLLAR instance 6408995 to 6688077 are the entries that mattered.
 Record: `evidence/2026-12-16/keeper-pass.json` (7,988 bytes, SHA-256
 `6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb`).
 One dated pass, not an uptime promise; extension is not restoration,
-and the mock reading still goes stale 43200 seconds after its own
-timestamp for new lots. No users, pilot or demand follow from any of it.
+and re-reading or re-seeding the same observation does not refresh its
+timestamp. For new lots, the recorded price first exceeds the
+43,200-second age bound at age 43,201 seconds. No users, pilot or demand follow from any of it.

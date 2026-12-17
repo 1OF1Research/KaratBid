@@ -4,14 +4,13 @@
 #
 #   sh scripts/judge-check.sh
 #
-# Scope, exactly: the six historical evidence files match the digests
-# pinned in PROOF.md, the offline verifier and the captured-history
-# replay run on them, the verifier mutation self-test (20 refused
-# mutations per run) and three synthetic script self-tests pass.
-# The verifier covers all three runs (run 3's 27 journey transactions;
-# its later keeper pass is digest-pinned here only and is not verified,
-# and the replay still names the first two runs only). A digest identifies a copy;
-# it does not certify a network. This does
+# Scope, exactly: the seven historical evidence files match the digests
+# pinned in PROOF.md, the offline journey and keeper verifiers and the
+# captured-history replay (all three runs) run on them, mutation
+# self-tests (33 / 35 / 35 journey, 14 keeper) and synthetic script
+# self-tests pass. Keeper: 12 receipts in a separate dated capture,
+# original summary unchanged; not a consensus inclusion proof.
+# A digest identifies a copy; it does not certify a network. This does
 # not build the Rust contracts, compare a fresh build with the deployed
 # WASM, re-check testnet availability, or prove users or demand.
 # README.md, "Run it", separates those routes.
@@ -42,6 +41,8 @@ pinned = {
         "928686d46a0ef06b532994c9c82dd389d9e102dc413d867a30a8f06e46a8d91b",
     "evidence/2026-12-16/keeper-pass.json":
         "6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb",
+    "evidence/2026-12-16/keeper-receipts-captured-2026-12-17.json":
+        "d405ec76a24e098295791ae1cb2e3898922c0555d0f6f6704888cecbc691d6e7",
 }
 for name, want in pinned.items():
     got = hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest()
@@ -52,7 +53,14 @@ PY
 
 python3 scripts/verify-journey.py
 python3 scripts/verify-journey.py --self-test
+python3 scripts/verify-keeper.py
+python3 scripts/verify-keeper.py --self-test
 python3 scripts/replay.py
+python3 scripts/replay.py --self-test
+python3 scripts/replay.py --run client
+python3 scripts/replay.py --run client-safety
+python3 scripts/check-html-receipt.py
+python3 scripts/check-html-receipt.py --self-test
 python3 scripts/ledger-ms-audit.py --self-test
 python3 scripts/muxed-w.py --self-test
 python3 scripts/live-reference-check.py --self-test

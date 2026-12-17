@@ -11,20 +11,7 @@ Historical commit, named for the record only:
 `2ec177e3ebb0321c2fadcc3ca18307bb6bb8ff2c` (2026-12-16, 77 files; an
 anonymous cold clone at that head ran the client self-test and the
 offline verifier of that day). Work after it changes the commit, so
-that clone proves nothing about a later revision. A clean empty-cache build ran later that day,
-2026-12-16T23:38:32-23:46:37Z, on a separate Linux machine: the code
-tree copied without target or caches (106 files), fresh Cargo home,
-fresh target and virtual environment, network only to fetch locked
-crates and the pinned Python package, Rust 1.100.0 with wasm32v1-none,
-Stellar CLI 30.0.1, Python 3.12.3, Node 18.19.1. Every step exit 0:
-offline judge check, Node calculator, client and keeper self-tests
-with stellar-sdk present, replay, `cargo test --locked` 45, signer 5,
-`stellar contract build` matching all three sizes and hashes below,
-upgrade proof 4 and migration proof 7, release bytes still the pins
-after the proofs, test snapshots unchanged. The sanitized log is kept
-outside this repository, since a log inside the commit it attests
-would be self-referential; it attests the code tree copied that
-evening, and the exact filed revision must still be re-checked.
+that clone proves nothing about a later revision. Build chronology, with scopes kept apart. An earlier clean build on 2026-12-16 covered 106 files and five evidence pins, with a fresh Cargo home, target and Python environment and an existing toolchain and CLI; it recorded 45 contract tests (42 + 2 + 1), 5 signer tests, 4 upgrade tests, 7 migration tests and three unchanged release pins. That is earlier build proof, not a full build of a later file set. A later local run of the workflow blocks covered the exact 109-file review baseline `92c6e1b6ffc04b3d60e5829640d531a482d01aeb`: three offline blocks passed; seven of eight build blocks passed, including four after a manual substitution; the exact pinned Stellar CLI install exited 101 because `pkg-config` could not find `dbus-1.pc`, and the remaining four blocks used an existing CLI 30.0.1. It did not exercise hosted checkout or setup steps. The workflow file ships inactive at `ci/github-actions.yml`, outside `.github/workflows/`; CI has never had a hosted run for this tree, and no hosted CI pass is claimed. A connector push that included the workflow path was refused, and a later relocated push without that path succeeded; a specific permission diagnosis was not proved, so none is claimed here. Any later file set needs its own clean build on its exact bytes.
 
 ## Check it offline first
 
@@ -35,11 +22,11 @@ python3 scripts/verify-journey.py
 python3 scripts/replay.py
 ```
 
-Or `sh scripts/judge-check.sh`, which also checks the six evidence
+Or `sh scripts/judge-check.sh`, which also checks the seven evidence
 digests below, the verifier mutation self-test and three synthetic
-script self-tests. The verifier covers all three runs; the replay
-still names runs 1 and 2 only, and run 3's later keeper pass is
-digest-pinned there, not verified by the verifier. Expected values:
+script self-tests. The verifier covers all three runs; replay supports all three runs
+(`--run original`, `--run client`, `--run client-safety`), each driven by
+its own manifest. Run 3's later keeper pass keeps its original digest-pinned summary, and a separate read-only capture (`evidence/2026-12-16/keeper-receipts-captured-2026-12-17.json`, SHA-256 `d405ec76a24e098295791ae1cb2e3898922c0555d0f6f6704888cecbc691d6e7`, captured 2026-12-17T01:26:53Z) holds all 12 retained keeper receipts, verified offline by `scripts/verify-keeper.py` (11 exact footprint keys extended, one re-seed at the original timestamp, metadata before-state where v4 carries it; public reads are not a consensus inclusion proof, and this is not 93 trades). PROOF.md indexes three named journeys and their principal identifiers. The manifests contain the transaction lists. The duplicate-settle check was a simulation outside the 27 included transactions. Expected values:
 27 transactions in each run. Runs 1 and 2: reference 88584027686
 (8,858.4027686 TESTDOLLAR); offer A quoted net 79154826301
 (7,915.4826301), offer B 80997305471 (8,099.7305471), B higher by
@@ -51,8 +38,8 @@ identifies a copy; a digest alone cannot certify a network, and the
 verifier prints the scope it actually checks. The verifier strictly decodes all three runs' envelopes, results and
 headers, recomputes hashes, checks source and authorisation
 signatures, derives the nets from signed arguments, and binds the
-unique W event, effects, reads and balances together; 20 mutations
-per run are refused in its self-test. Limits, in its docstring:
+unique W event, effects, reads and balances together; 33 / 35 / 35 mutations
+are refused across the three runs in its self-test. Limits, in its docstring:
 TransactionMeta v4 is version-checked with events bound byte for
 byte, not decoded field by field; the ML-DSA signature is not
 re-verified offline (no standard-library ML-DSA); captured records
@@ -64,7 +51,7 @@ or mock-seed provenance.
 Every run is a $0 Stellar testnet demonstration with fresh controlled
 accounts, a labelled mock seeded from one reported dated read, and
 valueless TESTDOLLAR issued by that run's admin. No users, pilot or
-customer contact; video is optional for this event and none was made. No USDT0, no house
+customer contact; the December 16 event record lists video as optional and none was made. In each saved settlement the Horizon contract credit contains `contract_muxed` and `contract_muxed_id` equal to the W address and string '1' respectively. The RPC transfer event carries numeric `to_muxed_id` 1. Its recipient topic is the underlying payout contract. The ID attributes the transfer and creates no separate balance. No USDT0, no house
 wallet, no mainnet write. The mainnet XAUM identifier
 `CC2RBGYNCFBCVENIDL5BFBWPH4OUZM2UA3OD2K2N54GLMWCC4KWPVAGO` is an input
 label the mock answers for; nothing calls it. The reference is USD per
@@ -113,9 +100,8 @@ availability now.
   `08657d3e3053694e0994cb5f4960a77a2fdd5ad84571ddd2103f3f593c7ac527`,
   collected read-only 2026-12-16T23:04:20Z: raw envelopes, results,
   metadata, ledger headers, settlement event, effects, state reads,
-  balances and lifetimes for all 27 included transactions. The named
-  28th step, duplicate_settle, was refused in live-state simulation
-  and is not an included transaction. The earlier client summary
+  balances and lifetimes for all 27 included transactions. The duplicate-settle check was a simulation outside the 27
+  included transactions. The earlier client summary
   `evidence/2026-12-16/client-journey.json`, SHA-256
   `c3374678d3cc4f542ff9fc61ad596f9efed647de02fdb59fa33982859ce614f4`,
   stays beside it; its price and timestamp are in TESTNET.md. Never
@@ -155,10 +141,10 @@ availability now.
   lifetimes for all 27 journey transactions, in the same shape as
   run 2's manifest, and `scripts/verify-journey.py` now names this
   run and its own dated price and verifies it offline on the same
-  terms (20 mutations refused; a read-only live re-check the same
+  terms (35 mutations refused for this run; a read-only live re-check the same
   hour compared 27/27, which proves no availability now). Bounds:
-  the keeper transactions below are not in this manifest and are not
-  verified by the verifier, and its reads and lifetimes are as of
+  the keeper transactions below are not in this manifest (separate
+  capture and scripts/verify-keeper.py above), and its reads and lifetimes are as of
   collection, after that keeper pass (11 extensions and a mock
   re-seed of the same dated reading), not the journey's own closing
   lifetimes; the pending proposal and the duplicate-settle simulation
@@ -228,8 +214,7 @@ complete 27-transaction run whose keeper pass then stopped at the
 first TTL extension, known outcome, nothing included — after which
 the shared submit path was repaired and the client demonstrated once
 more as run 3 rather than carried on the earlier bytes.
-Duplicate-settle and other refusals were live-state simulations, not
-included transactions.
+Failure categories are kept apart: an included transaction, a rejected submission, a local stop, and a refused simulation are different outcomes. The duplicate-settle checks were simulations; contract error #28 is an error number, not an included extra transaction.
 
 ## Tests and the budget bound, measured 2026-12-16
 
@@ -237,27 +222,16 @@ included transactions.
 mock 1); upgrade signer 5; real-WASM upgrade proof 4; migration proof
 7. Exact authorisation trees, one-event W binding, the classic M and
 plain seller routes in tests, TTL threshold equality (PROTOCOL30.md)
-and bound equality are in the contract suite. Budget, on the real
-built WASM under the untouched SDK default (100,000,000 CPU, 40 MiB):
-seven batches is the highest `settle_many` size that completes; eight
-and up stop in the SDK test harness authorisation snapshot on its
-shadow budget, after the metered work, so eight and sixteen are
-metered unlimited only and no network transaction size is claimed in
-either direction. The native-host table differs (eight completes
-there), which is why the real-WASM figure is the one quoted. Ranking a
-full 64-offer list and the pruning offer that walks every stored
-record both pass under that same default. Local host simulation with
+and bound equality are in the contract suite. Budget. Seven was the largest default-budget real-WASM settlement batch demonstrated in this harness. Sizes 1, 2, 4 and 7 ran under the default. Sizes 8 and 16 were metered with limits removed. The reported SDK shadow-budget behavior does not establish a network limit. Best-offer lookup and the pruning walk on 64 entries also have default-budget tests. This loop does not show default failure at every size 8-16. Local host simulation with
 mock-all authorisation: network signatures, footprint declaration and
 transaction size are not modelled, and live limits are unmeasured.
 
-A no-cost CI workflow file ships at `ci/github-actions.yml` —
-offline judge check, Node calculator, Python self-tests on the hashed
-lock, locked cargo and signer tests, Stellar CLI 30.0.1 contract build
-with the three pins above, both proof scripts, no cache restored.
-Copy it to `.github/workflows/ci.yml` to enable it; it sits outside
-the workflow path because the connector integration used to publish
-this tree cannot write workflow files. CI has never run for this
-tree, and no CI run is claimed for it here.
+A no-cost CI workflow file ships inactive at `ci/github-actions.yml`,
+outside `.github/workflows/`. CI has never had a hosted run for this tree,
+and no hosted CI pass is claimed. A connector push that included the
+workflow path was refused, and a later relocated push without that path
+succeeded; a specific permission diagnosis was not proved. The build
+chronology and its two scopes are at the top of this file.
 
 ## Bounds
 

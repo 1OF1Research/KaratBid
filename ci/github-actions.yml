@@ -5,10 +5,18 @@
 # No-cost checks for KaratBid. Nothing here signs, holds a key, or
 # writes to a chain: the offline job needs no network beyond checkout
 # and package setup, and the build job fetches only locked crates, the
-# pinned toolchain and the pinned Stellar CLI. No cache is restored,
+# hashed Python lock, the pinned toolchain, two named Ubuntu build
+# packages and the pinned Stellar CLI. No cache is restored,
 # so a run is an empty-cache build of the revision it checks out.
 # This file shipping in a tree is not a CI run; only a run's own log
-# says what that run did.
+# says what that run did. Repair note, 2026-12-16: a local run of these
+# blocks showed the exact pinned Stellar CLI install stopping in
+# libdbus-sys because pkg-config could not find dbus-1.pc. The build job
+# therefore provisions pkg-config and libdbus-1-dev on its disposable
+# Ubuntu runner and checks `pkg-config --modversion dbus-1` before that
+# install, with no fallback CLI. The Python SDK import and its self-test
+# branches are mandatory in the build job (KARATBID_REQUIRE_SDK=1), never
+# a silent skip. Hosted CI still has never run for this tree.
 name: ci
 
 on:
@@ -35,12 +43,16 @@ jobs:
         run: sh scripts/judge-check.sh
       - name: Node calculator
         run: node web/calculator.test.js
+      - name: HTML receipt against the run 1 manifest
+        run: |
+          python3 scripts/check-html-receipt.py
+          python3 scripts/check-html-receipt.py --self-test
       - name: Python client self-tests with the hashed lock
         run: |
           python3 -m venv "$RUNNER_TEMP/karatbid-venv"
           "$RUNNER_TEMP/karatbid-venv/bin/pip" install --no-cache-dir --require-hashes -r client/requirements.lock
-          "$RUNNER_TEMP/karatbid-venv/bin/python" client/journey.py --self-test
-          "$RUNNER_TEMP/karatbid-venv/bin/python" client/demo-keeper.py --self-test
+          KARATBID_REQUIRE_SDK=1 "$RUNNER_TEMP/karatbid-venv/bin/python" client/journey.py --self-test
+          KARATBID_REQUIRE_SDK=1 "$RUNNER_TEMP/karatbid-venv/bin/python" client/demo-keeper.py --self-test
 
   build:
     runs-on: ubuntu-24.04
@@ -59,10 +71,23 @@ jobs:
         run: cargo test --locked
       - name: Upgrade signer tests
         run: cargo test --locked --manifest-path tools/upgrade-signer/Cargo.toml
-      - name: Pinned Stellar CLI 30.0.1
+      - name: Python SDK import and branches, mandatory
+        run: |
+          python3 -m venv "$RUNNER_TEMP/karatbid-venv"
+          "$RUNNER_TEMP/karatbid-venv/bin/pip" install --no-cache-dir --require-hashes -r client/requirements.lock
+          "$RUNNER_TEMP/karatbid-venv/bin/python" -c "import stellar_sdk; from importlib.metadata import version; assert version('stellar-sdk') == '17.0.2', version('stellar-sdk'); print('stellar-sdk', version('stellar-sdk'))"
+          KARATBID_REQUIRE_SDK=1 "$RUNNER_TEMP/karatbid-venv/bin/python" client/journey.py --self-test
+          KARATBID_REQUIRE_SDK=1 "$RUNNER_TEMP/karatbid-venv/bin/python" client/demo-keeper.py --self-test
+      - name: Ubuntu build packages for the Stellar CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev
+          pkg-config --modversion dbus-1
+      - name: Pinned Stellar CLI 30.0.1, exact, no fallback
         run: |
           cargo install --locked --version 30.0.1 stellar-cli
           stellar --version
+          stellar --version | head -n 1 | grep -E '^stellar 30\.0\.1 '
       - name: Contract build and the three WASM pins
         run: |
           stellar contract build
@@ -92,3 +117,7 @@ jobs:
           272b115c110f70abfed70b1f2b994b8386dd89f27663b04c56dfcfa259e8a65f  target/wasm32v1-none/release/controlled_mock_oracle.wasm
           4944d0e6b39a97d6ddbbbfc4484026509e8d6688b55ff117b319d015c6a28fd5  target/wasm32v1-none/release/payout_account.wasm
           PINS
+      - name: No tracked test snapshot drift
+        run: |
+          git status --porcelain -- 'contracts/*/test_snapshots'
+          test -z "$(git status --porcelain -- 'contracts/*/test_snapshots')"
