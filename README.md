@@ -24,20 +24,21 @@ python3 scripts/verify-journey.py
 python3 scripts/replay.py
 ```
 
-Expected values: 27 transactions in each of runs 1 and 2; reference
+Expected values: 27 transactions in each run. Runs 1 and 2: reference
 88584027686 (8,858.4027686 TESTDOLLAR); offer A quoted net 79154826301
 (7,915.4826301), offer B 80997305471 (8,099.7305471), B higher by
 1842479170 (184.2479170) after the three stated deductions; W transfer
-event `to_muxed_id` 1 for 80997305471; KaratBid balance 0. The matching
+event `to_muxed_id` 1 for 80997305471; KaratBid balance 0. Run 3:
+reference 89249499914, nets A 79787024918 and B 81609539920, W event
+`to_muxed_id` 1 for 81609539920, KaratBid balance 0. The matching
 proof, with every id, hash and bound, is [PROOF.md](PROOF.md).
-`sh scripts/judge-check.sh` adds the five pinned evidence digests,
+`sh scripts/judge-check.sh` adds the six pinned evidence digests,
 the verifier mutation self-test and three synthetic script self-tests.
-The verifier and replay cover the first two runs only; the later
-client-safety journey and keeper pass are digest-pinned there, with no
-raw-receipt manifest claimed for them (`scripts/verify-journey.py`
-still names only the two earlier runs and their price).
+The verifier covers all three runs; the replay still names the first
+two runs only, and run 3's later keeper pass is digest-pinned there,
+not verified by the verifier.
 A digest identifies a copy; it does not certify a network, build the
-contracts, or prove availability now. The verifier strictly decodes runs 1 and 2's envelopes, results and
+contracts, or prove availability now. The verifier strictly decodes all three runs' envelopes, results and
 headers, recomputes hashes, checks source and authorisation
 signatures, derives the nets from signed arguments, and binds the
 unique W event, effects, reads and balances together; 20 mutations
@@ -60,7 +61,7 @@ PROOF.md keeps the runs apart; TESTNET.md is the full account.
 |---|---|---|
 | `evidence/2026-12-16/manifest.json` | Run 1, original controlled capture: raw envelopes, results, metadata, headers, event, effects, state and lifetimes. KaratBid `CB2UDVFQBCGRDZFCM2MRYEGOHLRGEYQYRD6BVBON46X4MLIFUYR2AB2U` | `f646b05883c4cdd63322e0c65eb7f27e23ae83d59dd85cad70202f7d0e40e096`, ledger 6286291 |
 | `evidence/2026-12-16/client-manifest.json` (+ `client-journey.json` summary) | Run 2, client-script repeat, now with raw receipts for all 27 transactions (envelopes, results, metadata, headers, event, effects, state, lifetimes), collected read-only 2026-12-16; the named 28th step, duplicate_settle, was a live-state simulation refusal, not an included transaction. The earlier client summary stays beside it. KaratBid `CAQ3BIKZ5QO4O5MRCO4XW5ME56T2T6G4WEMY7SYOYA2P5RWIAORJHCAA` | `a39befd28090682fcc89eb1b26ecb640956716fe6262651fe92a2b0f842ea48a`, ledger 6287350 |
-| `evidence/2026-12-16/client-safety-journey.json` | Run 3, the demonstrated shipped safety client, 2026-12-16T23:30:03-23:33:20Z: 27 transactions, fresh dated source record (3701.293 USD per XAUM token @1797463480), reference 89249499914, nets A 79787024918 and B 81609539920, exact W event, balances and read-backs in the record (15,172 bytes, SHA-256 `f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d`). No raw-receipt manifest is claimed for this run. KaratBid `CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW` | `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`, ledger 6288063 |
+| `evidence/2026-12-16/client-safety-journey.json` | Run 3, the demonstrated shipped safety client, 2026-12-16T23:30:03-23:33:20Z: 27 transactions, fresh dated source record (3701.293 USD per XAUM token @1797463480), reference 89249499914, nets A 79787024918 and B 81609539920, exact W event, balances and read-backs in the record (15,172 bytes, SHA-256 `f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d`). Raw receipts for all 27 journey transactions stand beside it in `evidence/2026-12-16/client-safety-manifest.json` (259,490 bytes, SHA-256 `928686d46a0ef06b532994c9c82dd389d9e102dc413d867a30a8f06e46a8d91b`, collected read-only 2026-12-17T00:16:20Z from public testnet RPC and Horizon; keeper transactions not included, reads and lifetimes as of collection, after the keeper pass), verified offline by `scripts/verify-journey.py` on the same terms as runs 1 and 2. KaratBid `CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW` | `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`, ledger 6288063 |
 | `evidence/2026-12-16/keeper-pass.json` | One successful keeper pass on run 3, 2026-12-16T23:33:38-23:34:45Z: matching settle event verified, 11 entries extended to 400000 ledgers, mock re-seeded from a fresh dated read of the same reading, state read back (7,988 bytes, SHA-256 `6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb`). One dated pass, not an uptime promise; extension is not restoration | — |
 | Failures, in TESTNET.md | Outside the success count: a `TxBadAuthExtra` settle rejected at submission, a Friendbot 403, an unprepared asset transaction, a CLI deploy incompatibility, a run stopped by an operator time bound after acceptance — superseded only for completion, outcome and cause kept — a first safety attempt stopped by its own new event check after 25 transactions, and a second complete 27-transaction safety attempt whose keeper pass then stopped at the first TTL extension, after which the client was demonstrated once more rather than carried on the earlier bytes. Refusals were live-state simulations, not included transactions | — |
 
@@ -220,8 +221,9 @@ not proven, unbounded records on a live chain first.
   client itself was demonstrated 2026-12-16T23:30:03-23:33:20Z in one
   complete fresh controlled testnet run of 27 transactions (TESTNET.md,
   evidence/2026-12-16/client-safety-journey.json), after earlier runs
-  and failed attempts that are recorded there too; no raw-receipt
-  manifest is claimed for that run. KaratBid v1 still has no counter
+  and failed attempts that are recorded there too; raw receipts for
+  its 27 journey transactions were collected read-only afterwards
+  (evidence/2026-12-16/client-safety-manifest.json, PROOF.md bounds). KaratBid v1 still has no counter
   getters, so lots cannot be enumerated except by trying known ids.
   One keeper pass succeeded on that run the same evening (11 entries
   extended, evidence/2026-12-16/keeper-pass.json) — one dated pass,
@@ -439,8 +441,8 @@ No mainnet write is claimed. The shipped safety client then ran the
 whole journey again fresh on 2026-12-16 (run 3 in the evidence index:
 KaratBid `CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW`,
 settle `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f`
-at ledger 6288063, no raw-receipt manifest claimed), and one keeper
-pass on that run extended 11 entries — one dated pass, not uptime.
+at ledger 6288063, raw receipts collected read-only afterwards),
+and one keeper pass on that run extended 11 entries — one dated pass, not uptime.
 Controlled accounts, a labelled mock and TESTDOLLAR throughout; no
 users, pilot or customer contact, and video is optional and none was
 made.

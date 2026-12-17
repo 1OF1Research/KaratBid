@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
-"""Preserve and offline-verify the two 2026-12-16 KaratBid testnet journeys.
+"""Preserve and offline-verify the three 2026-12-16 KaratBid testnet journeys.
 
-  python3 scripts/verify-journey.py                  # both runs, offline
+  python3 scripts/verify-journey.py                  # all three runs, offline
   python3 scripts/verify-journey.py --run client     # one named run
   python3 scripts/verify-journey.py --self-test      # mutation regressions
   python3 scripts/verify-journey.py --live           # plus read-only re-check
   python3 scripts/verify-journey.py --collect client # read-only collection
                                                      # to a new file only
+
+Runs are "original", "client" and "client-safety" (run 3, the shipped
+safety client). Run 3's manifest holds its 27 journey transactions
+only: the later keeper pass (11 lifetime extensions and a mock re-seed
+of the same dated reading, evidence/2026-12-16/keeper-pass.json) is
+not in it and is not verified here, and the state reads and lifetimes
+in that manifest are as of collection, after that keeper pass, so
+they are not the journey's own closing lifetimes.
 
 Offline work is Python standard library only. Each run is a named,
 immutable descriptor below: exact network, accounts, contracts, WASM
@@ -84,10 +92,10 @@ WASM = {
     "payout_account": "4944d0e6b39a97d6ddbbbfc4484026509e8d6688b55ff117b319d015c6a28fd5",
 }
 WASM_SIZES = {"karatbid": 28488, "labelled_mock": 3533, "payout_account": 1712}
-PRICE_RAW, PRICE_TS = 367_369_500_000, 1_797_451_430
 
 RUNS = {
     "original": {
+        "price_raw": 367_369_500_000, "price_ts": 1_797_451_430,
         "file": "evidence/2026-12-16/manifest.json",
         "sha256": "9564836a5b085464335877a16b516b138e7ebbc65d4a370d3872427bec520d15",
         "contracts": {'karatbid': 'CB2UDVFQBCGRDZFCM2MRYEGOHLRGEYQYRD6BVBON46X4MLIFUYR2AB2U', 'labelled_mock': 'CDTF3I5MR4OJ2G5NS3SNNP245BQ2GAA3R3T34HH6B7L2A2WWPEO7DGBQ', 'payout_account': 'CBQQZ6VZZTMEXMFKZR2YUYBJRZ6I275455YTAMZPWDYZW462JODZMGOP', 'testdollar': 'CBETAZYU7KZNN5IPOYSL3XUSVRZJBWUG2MMFQT7OEV6ZJLUHQF7NQBBY'},
@@ -95,6 +103,7 @@ RUNS = {
         "rows": [['friendbot-admin', '65e8fe3cb3c549e31e78265a4cf4ace4f3f194b5d0e47f5b3cf11abc3eb52dbd', '6286228'], ['friendbot-seller', '98c909a8cd3befac47cbaab756acdff5b4ef118c317f6b53cf93b333e138a464', '6286229'], ['friendbot-refiner-a', 'de779dc3760130875eabe1d7bf1aa42721779bb6e18a53e946dc9843d90d7619', '6286230'], ['friendbot-refiner-b', '7e35a91858f510152499ea9ea9fec88e283b8b49c36293376cb8b6f06064e5b9', '6286231'], ['mock-wasm-upload', 'fbaec40ddd9b68a7dec9bd42848290699a758b6deb2dd18bc7d1ba6e7e8134b7', '6286235'], ['mock-deploy', '8db1e71b3e8a0a5b3239563102cb3e7a2d94046836ae211e8243a37ffe560369', '6286236'], ['testdollar-sac-deploy', 'fb40947e8e4a2d74ff545bbecdc86d1f94da7ed6fe660490ed8b307d9089ae99', '6286239'], ['payout-wasm-upload', 'ac81451b38588955a2d04e43d9a28c73e95ab45f390320cc2f8175db2e4bfffd', '6286241'], ['payout-deploy', 'e335cbad151340d4eeb97e25cf5b0ef9a15f8c408f49085e7a4e837fef628c1d', '6286242'], ['karatbid-wasm-upload', 'ce569bc835b547edebaad523d76e10801a05bb7f7167eb57bebe742c55f1ff01', '6286243'], ['karatbid-deploy', '44b1de9d150da496f7c581ca1a10bc8557db9d4b617c835eb159bde391b62204', '6286244'], ['mock-init', 'e9a39df4012c1c66ee37a616020c5de470dd8e7cf19e84a13bfee2f977e91506', '6286248'], ['mock-set-price', 'e9320aaedd6d22c576e8cded0808290b39a063833426e695e2d1fdf00fcc269d', '6286249'], ['payout-init', 'c90860526f6ba453fd7b345414e8f0ca3f6456be577f2b2c284bd18021ac2b2a', '6286250'], ['karatbid-init', '9664ce9058df7d6c059d8666b9b27810d6628231617b88aac288f44c336df98b', '6286252'], ['trust-seller', 'e9f6654facb1549382b40b3c89ed8c423e44fab225fc88b9e009d81681de917f', '6286255'], ['trust-refiner-a', 'a897ed81d614f60e1fb33fc8fe8269cb0a6d5b6b95c706e4b2b11a3167f5d060', '6286256'], ['trust-refiner-b', '457b9af0f91cccd754753a4e261f44f147074a6beeb0f460ad110067189ba943', '6286257'], ['create-lot-w', '67e20650bf56f74bf3019e666ef518c33ff16d8bf1b23e289255a79e0d1986b2', '6286260'], ['offer-a', '31ef3a9d46a8a52bc32bfb5ce76c29fdcb9b44ebea93e59833c1674a2958cc9a', '6286264'], ['offer-b', '3a2570a2e507616a00a48c38843174028f1acb91d498808bd5a349724971c2c0', '6286266'], ['mint-testdollar-b', '5292bd00816ca0712bc4476d58204a8b73a3666d378fb86f9576138415fc9d21', '6286269'], ['accept', 'e9baadfaaf5acf96ee42efde0ccc4c2866abd8616fa6dceaa2495ab7a5c84ced', '6286270'], ['settle', 'f646b05883c4cdd63322e0c65eb7f27e23ae83d59dd85cad70202f7d0e40e096', '6286291'], ['withdraw', 'a1e5f255b7cb4de457ce52bc7d6233c010a054fdeee30126e848417e6e84e56f', '6286296'], ['propose-upgrade-ml-dsa', 'fc0b0237973261394206c45b6d9bef210d1f76c6e1f06267ab381a489d6793c8', '6286300'], ['cancel-upgrade', 'fef0f15abc3aa9e6c90a113d512f5c6e86bbe662ec408728c711bfe91be39c37', '6286302']],
     },
     "client": {
+        "price_raw": 367_369_500_000, "price_ts": 1_797_451_430,
         "file": "evidence/2026-12-16/client-manifest.json",
         "sha256": "08657d3e3053694e0994cb5f4960a77a2fdd5ad84571ddd2103f3f593c7ac527",
         "summary_file": "evidence/2026-12-16/client-journey.json",
@@ -112,6 +121,23 @@ RUNS = {
             "refiner_b": "GCRJQL3KVKWFPUKDWDXMYHC53RSRD7OO47J3Q5JRS2YVU4WQLFSP3B3T",
         },
         "rows": [['friendbot-admin', '1408b63b8de79ba640f40f628c19ec85d6e9c4708f79a8829507cd430db8303f', '6287327'], ['friendbot-seller', 'cca47c325bf467882f25eb22b91ffa45a88d307cf81d00b59886cc26512ff8ce', '6287328'], ['friendbot-refiner_a', '21aa79780679e3c2bbc27a6d9040385b70a110118c71389e47b200cabbad639d', '6287329'], ['friendbot-refiner_b', '38a6a77206d24307d52cfc28b14fb0ee7c1528e7fe2b418075c9c554a27a8d7b', '6287330'], ['testdollar-sac-deploy', 'c8a059d64af070b79692d9bc8c7acd3ba2d88d76d84a0ec4364d9dcdeaa45cf8', '6287331'], ['mock-wasm-upload', '670c120a33c00173931a01687fa45da2c45f376d8b886d7702d44e4ac87ad305', '6287332'], ['mock-deploy', '450cd8bbf931e5f8cef688750fa539b73764d597ba9698d76b621468b7db224e', '6287333'], ['payout-wasm-upload', 'f626de4b8ed803c3a7ee55cce425e7a85d7bb65ab9afc8343d032130a7ec0a86', '6287334'], ['payout-deploy', '7b022a6cba41e9897c39d1508c144a8121632d728689e4994b5b7f788ee9ec5d', '6287335'], ['karatbid-wasm-upload', 'c2d1aa11531e80ffa88e6efae079925a05e8de9515502c6dd45444886275403b', '6287336'], ['karatbid-deploy', 'dcd22801cc67c010137ef72dcfbb06d297f638ce6101d009e1d91ca8698136e4', '6287337'], ['mock-init', '380dfaa09d62e136fe60c67983282be8700c5493c91667391592b791d3dffe45', '6287338'], ['payout-init', '9de46e5103076892a80ccf52adad188e0b29f6d8f28e002f16fdfe9fdc63b069', '6287339'], ['karatbid-init', '8081b953bd568b7478d4e68ad1c10ff3959e77720787ebd71427b3086e6f63c8', '6287340'], ['mock-set-price', '5bfa8af2399405f7724ce95dfd5a5314728894766df3bf560eb2d5eee1e34d61', '6287341'], ['trust-seller', '84b22c753bf167c70779b3a326a3bb240351ed42e01c5b1492519cd5d290143e', '6287342'], ['trust-refiner_a', 'd9ef4a15203a509894a18938e946dc5784b1f2bdebd7f138b70da37ce4adb379', '6287343'], ['trust-refiner_b', '7b63a009c5a4e3875fa458eb65ebe8cdc1cecf8c68bb38cec3f44b0cba7d52a5', '6287344'], ['create-lot-w', 'f7b3a7ba5a2cbd825434e02a6730ed8f0eb35e2cf5e186a2976313ca2c90de4c', '6287345'], ['offer-a', '3de565ec0b04628fb075a735dabbb9f25756f630b065c7a73fe34c754d5a30b5', '6287346'], ['offer-b', '6f5730905b3532fe853fbcec7d9733cc3b2dea20b388afa0977265b423d43e0a', '6287347'], ['mint-testdollar-b', '219dab807f98f95cdd501770dc7e40293b453f4a5bab0d11d41d7032c823d5b9', '6287348'], ['accept', '3a1e4bbc4459c09ef2fb35e6cecb1d046214908adfc689e91d44841253d7499f', '6287349'], ['settle', 'a39befd28090682fcc89eb1b26ecb640956716fe6262651fe92a2b0f842ea48a', '6287350'], ['withdraw', 'f934eb1ecb5f59759a3e944809a8562b1ab8df936e7aa6050affac783d668b35', '6287351'], ['propose-upgrade-ml-dsa', '1d54a8d6fc4fd642cb5685bd629d94c82c5900c339213e71d548fec4d5b8195d', '6287353'], ['cancel-upgrade', '0a3a9e1f5d521563e9a1bd141ff1819556fcb44b0d803c32a2a355696488081a', '6287354']],
+    },
+    "client-safety": {
+        "price_raw": 370_129_300_000, "price_ts": 1_797_463_480,
+        "file": "evidence/2026-12-16/client-safety-manifest.json",
+        "sha256": "928686d46a0ef06b532994c9c82dd389d9e102dc413d867a30a8f06e46a8d91b",
+        "summary_file": "evidence/2026-12-16/client-safety-journey.json",
+        "summary_sha256": "f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d",
+        "collection_note": " This run was collected after its keeper pass "
+                           "(evidence/2026-12-16/keeper-pass.json: 11 lifetime "
+                           "extensions and a mock re-seed of the same dated "
+                           "reading); those keeper transactions are not in "
+                           "this manifest, and the reads and lifetimes here "
+                           "are as of collection, after that pass, not the "
+                           "journey's own closing lifetimes.",
+        "contracts": {'karatbid': 'CDZZFTUBIEQAOATSHEA3576RNFWYIHM5F5U756JVFQWRFJIOUY6PXSPW', 'labelled_mock': 'CCLUWDJCANHZOQ6NIL4VNBOAVZBQW3ES2NW6EQVSGHJBSG4Z4EOWHKZR', 'payout_account': 'CDZGYQTQJZPQSPFYMEZIECJSJRXUFMRSJB7M2DZCJFXIVUTWM62W3K6H', 'testdollar': 'CCPUNXQM26RJGVR2CTX5WUSIYHB53OL3YB2Q56VW2UNSAYPRM65343KH'},
+        "accounts": {'admin': 'GBAFMRUX4OCMIRDFI4KD6OJMEDA7ZANZGESOLMVEUVYOROKC2WEXBD7V', 'seller': 'GDNJU2DLQRNVZKENKP57ICQADJL6GB4UMXNER2P3X5ZEVXTFBAVGIME4', 'refiner_a': 'GDL3MDIX7YHONBTNDTG7NZXEUKWTEGROADMAHYU6ME7RC4LJ64MP2HKT', 'refiner_b': 'GALHFH3SFM3JCIO5KCKIKCS5KMF5DFBAF5Y7P2XI2MTZRBRPE2UIJNRB'},
+        "rows": [['friendbot-admin', '2bcf8604a97cf44977c5bc0509040206a2766b7fbc55ba7da3774783ca10075c', '6288031'], ['friendbot-seller', '62643aef72435511f1adaebbc40976eee6212a100e98035462cdfca77d19def2', '6288033'], ['friendbot-refiner_a', '0389c7f1c30e43e65500f92b3f14eca031b532b0c513e2edcc05ac565c97f20d', '6288034'], ['friendbot-refiner_b', 'd2d71548e345396ca3257585ef98f55ec7f1b518b3bd29bf529f166efea19a76', '6288035'], ['testdollar-sac-deploy', 'a925f65df7de73242a9b07ffdee2897687bb94f1b2d9fb869187b98349cb634d', '6288036'], ['mock-wasm-upload', 'aa195d207bf416f555a6d85ed282ca461970601de26c192cee086e58b8a5bb20', '6288037'], ['mock-deploy', '8f4775d6723d3d0b851564375754f13d04a840fc763ff483af298ad71cfff0ad', '6288038'], ['mock-init', '636af99d294828d37c5da2dc43850cca99821f7fdd27e8e8ed77e38c2a5bc677', '6288041'], ['payout-wasm-upload', '53f4982ea77472a6879039da6afa0ca60ae30ed8400ec4c0083f0f59b0d7e369', '6288042'], ['payout-deploy', 'f7f81331cbfa822eef892f316045373b4726dda10d8c6ffb3582721b4739cd6d', '6288043'], ['payout-init', '06eb2f99d154de5b3898a2084ba658d6788d7cd536aa31e65e48ddbcb6f6a847', '6288044'], ['karatbid-wasm-upload', '5331dcd8af15ab096ecd1d7e346999e0eb8b969e7ce359ecad0ef2b82c863054', '6288045'], ['karatbid-deploy', 'd0964d10e85543684030a7b9e2166996d03f4dbdb3b74e8630aad7246a96cf5e', '6288046'], ['karatbid-init', '1d3eb27a756434ba0ae6f0d4269cbfde671ea1eae100b363e95677ce8a865b14', '6288047'], ['mock-set-price', 'a97707463b5ffbf484afb4d41f401a7bb7de1c22869faf44d11230e6890114df', '6288048'], ['trust-seller', '61cda853f594dea9432b1713fd4d66d330cd25136ed707be535db23268dc3efa', '6288049'], ['trust-refiner_a', '564105f65b6d7795777aca830d2f69efc62fe7e57da138bb3d5a6dd2d8e8b88e', '6288050'], ['trust-refiner_b', '67c7e338b2abb15bb5417109fdb7394327e5e2f3bd29def9a8ad4c6f40def0b3', '6288051'], ['create-lot-w', '5ffd9be9a15f0d0e9ff8309d1f3023186836511338ca0c48833707304c8759c3', '6288052'], ['offer-a', 'c4ab4450742cab5f9c70ee9ee699c3fa4d98e4e0aa7d9b1423dbe8da80526a5d', '6288053'], ['offer-b', '73da06ebd719c44e24a5de31e3392deab89de9c6adfc3ebd15f02e9b6f9b5747', '6288054'], ['mint-testdollar-b', '352891b8e88d838a0c79e9167cb070d77d38a96045b3fbb7c3f0853b11330fca', '6288055'], ['accept', 'dc1ae86af90e9defb5c80dec0c18107241d2b29c2ecad6cbcf42918fda62f1e4', '6288056'], ['settle', 'b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f', '6288063'], ['withdraw', '3a317185478d093368a78b750a66d2826f52febc33e2e6f49e744874eea8aff5', '6288064'], ['propose-upgrade-ml-dsa', '883b0ff58dab52524a2f41b75d57e919e22eacde55fda756e7b31daf345730a2', '6288066'], ['cancel-upgrade', 'b24d49facc339a9ae2463ba9a9f98a6c437f0919ab76d44b8c759cf407c91c8b', '6288067']],
     },
 }
 
@@ -702,9 +728,10 @@ def verify(m, run_name, spec):
     check(m["accounts"] == spec["accounts"], "account identities moved")
     check(m["wasm"] == WASM, "WASM hashes moved")
     iso_s(m["collected_at_utc"])
+    price_raw, price_ts = spec["price_raw"], spec["price_ts"]
     price = m["dated_price"]
-    check(price["price_raw_8dp_usd_per_xaum_token"] == PRICE_RAW
-          and price["timestamp"] == PRICE_TS, "dated price record moved")
+    check(price["price_raw_8dp_usd_per_xaum_token"] == price_raw
+          and price["timestamp"] == price_ts, "dated price record moved")
     if "run" in m:
         check(m["run"] == run_name, "manifest names another run")
     if "asset" in m:
@@ -895,7 +922,7 @@ def verify(m, run_name, spec):
     check(len(pq_key) == 1312, "ML-DSA-44 public key length")
     args, _ = invoke("mock-set-price", C("labelled_mock"), "set_price")
     source_is("mock-set-price", "admin")
-    check(args == [("i128", PRICE_RAW), ("u64", PRICE_TS)],
+    check(args == [("i128", price_raw), ("u64", price_ts)],
           "signed mock seed is not the dated price record")
     for name in ("seller", "refiner-a", "refiner-b"):
         source_is(f"trust-{name}", name.replace("-", "_"))
@@ -914,9 +941,9 @@ def verify(m, run_name, spec):
     gross_mg = arg(batch["gross_mg"], "u64", "gross mg")
     duration = arg(args[3], "u64", "lot duration")
     check((karat, gross_mg, duration) == (18, 100_000, 86_400), "signed lot terms")
-    reference = reference_value(PRICE_RAW, karat, gross_mg)
+    reference = reference_value(price_raw, karat, gross_mg)
     created = txs["create-lot-w"]["close_s"]
-    check(0 <= created - PRICE_TS <= 43_200, "mock seed age at lot creation")
+    check(0 <= created - price_ts <= 43_200, "mock seed age at lot creation")
     lot_expiry = created + duration
 
     offers = {}
@@ -1071,8 +1098,8 @@ def verify(m, run_name, spec):
     check(lot["seller"] == seller and lot["payout"] == payout
           and lot["payout_id"] == 1 and lot["payout_strkey"] == w_payout
           and lot["cancelled"] is False
-          and read_int(lot["snapshot_price_raw"], "snapshot price") == PRICE_RAW
-          and lot["snapshot_timestamp"] == PRICE_TS
+          and read_int(lot["snapshot_price_raw"], "snapshot price") == price_raw
+          and lot["snapshot_timestamp"] == price_ts
           and lot["created_at"] == created and lot["expires_at"] == lot_expiry,
           "lot read")
     check(len(lot["batches"]) == 1, "lot batch count in the read")
@@ -1099,8 +1126,8 @@ def verify(m, run_name, spec):
     check(reads["payout_owner"] == seller, "payout owner read")
     live_ref = reads["live_reference_at_collection"]
     check((isinstance(live_ref, dict) and set(live_ref) == {"unavailable"})
-          or (read_int(live_ref["price"], "live price") == PRICE_RAW
-              and live_ref["timestamp"] == PRICE_TS),
+          or (read_int(live_ref["price"], "live price") == price_raw
+              and live_ref["timestamp"] == price_ts),
           "live reference at collection is neither the seed nor named unavailable")
     check(m["balances_at_collection"] == {"seller": net_b, "refiner_a": 0,
                                           "refiner_b": 0, "payout": 0,
@@ -1200,6 +1227,7 @@ def ttl_entries(spec):
 
 
 def collect(run_name, spec):
+    price_raw, price_ts = spec["price_raw"], spec["price_ts"]
     txs, headers = [], {}
     for label, digest, ledger in spec["rows"]:
         got = rpc("getTransaction", {"hash": digest})
@@ -1257,15 +1285,16 @@ def collect(run_name, spec):
                 "TESTDOLLAR has no value, upgrade proposed and cancelled, never "
                 "run on chain. Collection time is separate from transaction time; "
                 "reads and lifetimes are as of collection, and no present-day "
-                "read stands in for an earlier state.",
+                "read stands in for an earlier state."
+                + spec.get("collection_note", ""),
         "run": run_name,
         "network_passphrase": PASSPHRASE, "rpc": RPC, "horizon": HORIZON,
         "collected_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "contracts": spec["contracts"], "accounts": spec["accounts"], "wasm": WASM,
         "asset": {"code": "TESTDOLLAR", "issuer": spec["accounts"]["admin"]},
         "w_payout": reads["get_lot_1"]["payout_strkey"],
-        "dated_price": {"price_raw_8dp_usd_per_xaum_token": PRICE_RAW,
-                        "timestamp": PRICE_TS,
+        "dated_price": {"price_raw_8dp_usd_per_xaum_token": price_raw,
+                        "timestamp": price_ts,
                         "bound": "dated mainnet read seeded into a labelled mock; "
                                  "the contract cannot authenticate a mock seed"},
         "transactions": txs, "ledger_headers": headers,
@@ -1275,10 +1304,10 @@ def collect(run_name, spec):
                                    for n, v in balances.items()},
         "storage_lifetimes_at_collection": ttl_entries(spec),
     }
-    if run_name == "client":
+    if "summary_file" in spec:
         raw = (ROOT / spec["summary_file"]).read_bytes()
         check(hashlib.sha256(raw).hexdigest() == spec["summary_sha256"],
-              "client summary digest moved")
+              "run summary digest moved")
         summary = load_strict_json(raw)
         hashes = [t["hash"] for t in summary["transactions"].values()]
         manifest["source_summary"] = {"file": spec["summary_file"],
@@ -1292,7 +1321,7 @@ def collect(run_name, spec):
                                         "included transaction and has no hash",
         }
         manifest["summary_only"] = {
-            "bound": "carried from the client summary; the pending state was "
+            "bound": "carried from the run summary; the pending state was "
                      "cancelled before collection and was not re-observed",
             "pending_upgrade_seen": summary["pending_upgrade_seen"],
             "duplicate_settle": summary["duplicate_settle"],

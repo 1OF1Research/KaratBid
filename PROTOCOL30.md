@@ -10,7 +10,8 @@ ML-DSA proposal and cancel, and millisecond audit fresh the same
 evening, settle
 `b18c3c52c79e916118341d558bf9b3f3c33ab5443a74eb259eaba148486f0b0f` at
 ledger 6288063, labelled mock and TESTDOLLAR, controlled accounts, no
-users or pilot, no raw-receipt manifest claimed for that run).
+users or pilot; raw receipts for its 27 journey transactions were
+collected read-only afterwards, TESTNET.md bounds).
 
 W reconciliation leads, because it is the one a reader can check end to
 end: the settlement transaction pays the seller-designated muxed W

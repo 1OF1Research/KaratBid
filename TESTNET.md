@@ -317,9 +317,32 @@ cancelled, pending empty, nonce still 1, never executed. Public record:
 `evidence/2026-12-16/client-safety-journey.json` (15,172 bytes, SHA-256
 `f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d`),
 the journey record with its source record, hashes, read-backs and
-millisecond audit. `scripts/verify-journey.py` still names only the two
-earlier runs and their price, so no raw-receipt manifest is claimed for
-this run; its hashes stand for a collector that learns its name.
+millisecond audit. Raw receipts were collected afterwards, read-only
+from public testnet RPC and Horizon only on 2026-12-17T00:16:20Z
+(unsigned simulated contract reads included; no key, no chain write,
+no mainnet read — the dated price is carried from the journey record
+above and checked against the signed mock seed):
+`evidence/2026-12-16/client-safety-manifest.json` (259,490 bytes,
+SHA-256 `928686d46a0ef06b532994c9c82dd389d9e102dc413d867a30a8f06e46a8d91b`),
+raw envelopes, results, metadata, ledger headers, the settlement
+event, effects, state reads, balances and lifetimes for all 27
+journey transactions, in run 2's manifest shape.
+`scripts/verify-journey.py` now names this run and its own dated
+price and verifies it offline on the same terms as runs 1 and 2
+(strict XDR, recomputed hashes, source and authorisation signatures,
+nets derived from signed arguments, unique W event, effects, reads
+and balances bound together; 20 mutations refused; TransactionMeta
+v4 and ML-DSA limits as in its docstring), and a read-only live
+re-check the same hour compared 27/27 transactions with public
+testnet reads, which proves no availability now. Exact bounds: the
+keeper transactions below are not in the manifest and the verifier
+does not verify the keeper pass; the manifest reads and lifetimes
+are as of collection, after that pass, so its lifetimes carry the
+keeper extensions and its live reference is the re-seeded same dated
+reading, not the journey's own closing state; the pending proposal
+and the duplicate-settle simulation refusal are carried from the
+journey record, not re-observed; the replay script still names the
+first two runs only.
 
 One successful keeper pass followed on that same directory,
 2026-12-16T23:33:38-23:34:45Z, from a fresh dated source record (same

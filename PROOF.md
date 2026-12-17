@@ -35,18 +35,20 @@ python3 scripts/verify-journey.py
 python3 scripts/replay.py
 ```
 
-Or `sh scripts/judge-check.sh`, which also checks the five evidence
+Or `sh scripts/judge-check.sh`, which also checks the six evidence
 digests below, the verifier mutation self-test and three synthetic
-script self-tests. The verifier and replay cover runs 1 and 2 only;
-run 3 and the keeper pass are digest-pinned there, with no raw-receipt
-manifest claimed for them. Expected values:
-27 transactions in each of runs 1 and 2; reference 88584027686
+script self-tests. The verifier covers all three runs; the replay
+still names runs 1 and 2 only, and run 3's later keeper pass is
+digest-pinned there, not verified by the verifier. Expected values:
+27 transactions in each run. Runs 1 and 2: reference 88584027686
 (8,858.4027686 TESTDOLLAR); offer A quoted net 79154826301
 (7,915.4826301), offer B 80997305471 (8,099.7305471), B higher by
 1842479170 (184.2479170) after the three stated deductions; W transfer
-event `to_muxed_id` 1 for 80997305471; KaratBid balance 0. A digest
+event `to_muxed_id` 1 for 80997305471; KaratBid balance 0. Run 3:
+reference 89249499914, nets A 79787024918 and B 81609539920, W event
+`to_muxed_id` 1 for 81609539920, KaratBid balance 0. A digest
 identifies a copy; a digest alone cannot certify a network, and the
-verifier prints the scope it actually checks. The verifier strictly decodes runs 1 and 2's envelopes, results and
+verifier prints the scope it actually checks. The verifier strictly decodes all three runs' envelopes, results and
 headers, recomputes hashes, checks source and authorisation
 signatures, derives the nets from signed arguments, and binds the
 unique W event, effects, reads and balances together; 20 mutations
@@ -143,10 +145,24 @@ availability now.
   `f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d`:
   the journey record with its dated source record, 27 transaction
   hashes, read-backs and millisecond audit,
-  2026-12-16T23:30:03-23:33:20Z. `scripts/verify-journey.py` still
-  names only the two earlier runs and their price, so **no raw-receipt
-  manifest is claimed for this run**; its hashes stand for a collector
-  that learns its name. The safety shape itself — pinned testnet and
+  2026-12-16T23:30:03-23:33:20Z. Raw receipts now stand beside it:
+  `evidence/2026-12-16/client-safety-manifest.json` (259,490 bytes),
+  SHA-256 `928686d46a0ef06b532994c9c82dd389d9e102dc413d867a30a8f06e46a8d91b`,
+  collected read-only 2026-12-17T00:16:20Z from public testnet RPC
+  and Horizon only (unsigned simulated contract reads included; no
+  key, no chain write): raw envelopes, results, metadata, ledger
+  headers, the settlement event, effects, state reads, balances and
+  lifetimes for all 27 journey transactions, in the same shape as
+  run 2's manifest, and `scripts/verify-journey.py` now names this
+  run and its own dated price and verifies it offline on the same
+  terms (20 mutations refused; a read-only live re-check the same
+  hour compared 27/27, which proves no availability now). Bounds:
+  the keeper transactions below are not in this manifest and are not
+  verified by the verifier, and its reads and lifetimes are as of
+  collection, after that keeper pass (11 extensions and a mock
+  re-seed of the same dated reading), not the journey's own closing
+  lifetimes; the pending proposal and the duplicate-settle simulation
+  refusal are carried from the journey record, not re-observed. The safety shape itself — pinned testnet and
   identifiers, read-only preflight before any key, dated source record
   re-validated and never re-dated, intent checks before signing,
   journal with expected hash before each send, committed ids read from
@@ -190,8 +206,9 @@ availability now.
 | Labelled mock | 3,533 | `272b115c110f70abfed70b1f2b994b8386dd89f27663b04c56dfcfa259e8a65f` |
 | Seller payout | 1,712 | `4944d0e6b39a97d6ddbbbfc4484026509e8d6688b55ff117b319d015c6a28fd5` |
 
-Run 2's signed uploads and run 3's pinned preflight digests are the
-same three code hashes. Deploys used `--optimize=false`. A fresh build that produces a different size or
+Runs 2 and 3's signed uploads, read from their envelopes by the
+verifier, and run 3's pinned preflight digests are the same three
+code hashes. Deploys used `--optimize=false`. A fresh build that produces a different size or
 hash is a different artifact: it needs its own proof, and these
 records stay historical. Compare all three before trusting a rebuild;
 a clean checkout alone does not prove the comparison.

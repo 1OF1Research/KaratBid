@@ -4,13 +4,13 @@
 #
 #   sh scripts/judge-check.sh
 #
-# Scope, exactly: the five historical evidence files match the digests
+# Scope, exactly: the six historical evidence files match the digests
 # pinned in PROOF.md, the offline verifier and the captured-history
 # replay run on them, the verifier mutation self-test (20 refused
 # mutations per run) and three synthetic script self-tests pass.
-# The verifier and replay cover the first two runs; the client-safety
-# journey and keeper pass are digest-pinned here only, with no
-# raw-receipt manifest claimed for them. A digest identifies a copy;
+# The verifier covers all three runs (run 3's 27 journey transactions;
+# its later keeper pass is digest-pinned here only and is not verified,
+# and the replay still names the first two runs only). A digest identifies a copy;
 # it does not certify a network. This does
 # not build the Rust contracts, compare a fresh build with the deployed
 # WASM, re-check testnet availability, or prove users or demand.
@@ -38,6 +38,8 @@ pinned = {
         "08657d3e3053694e0994cb5f4960a77a2fdd5ad84571ddd2103f3f593c7ac527",
     "evidence/2026-12-16/client-safety-journey.json":
         "f59e05d8edcf922f0dad2ff12eaeb8075e5bb6372b71523c3a6011a181a6992d",
+    "evidence/2026-12-16/client-safety-manifest.json":
+        "928686d46a0ef06b532994c9c82dd389d9e102dc413d867a30a8f06e46a8d91b",
     "evidence/2026-12-16/keeper-pass.json":
         "6bb0becd62b5a08185bb4d85d003eab2071c3cc1a77755685ecdd2c4bc363ecb",
 }
