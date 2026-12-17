@@ -6,8 +6,9 @@
 *{box-sizing:border-box}
 body{font-family:system-ui,sans-serif;max-width:780px;margin:2rem auto;padding:0 1rem;line-height:1.55;color:#1a1a1a}
 .scroll{overflow-x:auto;max-width:100%}
-table{border-collapse:collapse;width:100%}
-td,th{border:1px solid #bbb;padding:.5rem;text-align:right;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+td,th{border:1px solid #bbb;padding:.45rem .35rem;text-align:right;white-space:nowrap}
+.recorded td:last-child,.recorded th:last-child{white-space:normal}
 th:first-child,td:first-child{text-align:left}.win{font-weight:700;background:#f3e5b8}
 label{display:block;margin:.6rem 0 .2rem}
 input:not([type=radio]),select{padding:.45rem;width:100%;max-width:34rem}
@@ -489,7 +490,7 @@ function renderCaptured(){
     `(24 × 311,034,768 × 10)) = ${ref.toLocaleString("en-US")} units = ` +
     `<strong>${units(ref)} TESTDOLLAR</strong>. Each net = ` +
     `floor(reference × bps / 10,000) − refining − handling − assay.</p>` +
-    `<div class="scroll"><table><caption>Recorded synthetic terms and quoted nets, TESTDOLLAR</caption>` +
+    `<div class="scroll"><table class="recorded"><caption>Recorded synthetic terms and quoted nets, TESTDOLLAR</caption>` +
     `<thead><tr><th scope="col">Synthetic offer</th><th scope="col">Headline</th>` +
     `<th scope="col">Refining</th><th scope="col">Handling</th><th scope="col">Assay</th>` +
     `<th scope="col">Quoted net</th><th scope="col">Stored status</th></tr></thead><tbody>` +

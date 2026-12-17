@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "18"
-      - name: Offline judge check (six evidence digests, verifier, replay, self-tests)
+      - name: Offline judge check (seven evidence digests, verifier, replay, self-tests)
         run: sh scripts/judge-check.sh
       - name: Node calculator
         run: node web/calculator.test.js

@@ -27,7 +27,7 @@ future settlement price, so it is excluded from the synthetic ranking.
 <https://midwestrefineries.com/gold-buyer-broker/>
 
 **Dillon Gage**: the FAQ requires an application for new customers and
-$10,000 in qualifying metal value. Its March 11 schedule separately lists a
+$10,000 in qualifying metal value. Its March 11, 2026 schedule separately lists a
 $250 fee floor outside powder lots, $30 gold/silver assay, and a three-ozt
 minimum for stone removal. The calculator displays the missing eligibility
 condition and those qualifications; it does not compare 8,858.4027686
@@ -43,6 +43,27 @@ both published figures: "Outside published standard terms. Custom quote
 needed." Ask for terms rather than infer rejection, and 98% goes on no
 leaderboard.
 <https://specialtymetals.squarespace.com/smelting-refining/gold-karat-gold>
+
+**Elemetal**: its guide, published 2026-08-24 and updated 2026-09-25,
+lists a flat $1.85 lot charge, optional four-way pricing for gold, silver,
+platinum, and palladium at $75, stone removal in Dallas at 1% of metal
+value with a $30 minimum, and express shipping at $14 for gold and $25 for
+silver. The same guide says an advertised payout percentage may not match
+what a customer receives, quotes are comparable only under the same method,
+and the sound steps are a written itemized fee schedule and net payout for
+the same hypothetical lot with identical metal, weight, and purity. Its
+refining page adds no minimums, no assay fee for standard gold refining,
+and several price-timing choices, including locking a price up to five
+business days ahead, check-in pricing, pool credit, and the second London
+fix on the day after settlement. No payout percentage was on the pages
+read 2026-12-16; quotes are by phone, so no net or rank follows here. This
+strengthens the problem from a refiner's own page and weakens novelty at
+the same time: the comparison method is already taught in public, and
+simple published charges may leave less work for a calculator. KaratBid's
+narrower claim stays the dated shared reference, the operator-identified
+decline to rank, and the checkable receipt.
+<https://www.elemetal.com/knowledge-center/common-refining-charges-and-how-to-compare-precious-metal-refiners>
+<https://www.elemetal.com/refining/precious-metals>
 
 A published buyer comparison reports 8 of 20 publishing a rate in its own
 2026-12-03 sample. That is desk research, not a survey of workshop demand.
